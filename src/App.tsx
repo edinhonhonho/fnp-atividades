@@ -56,17 +56,18 @@ export default function App() {
     }
     let tries = 0;
     const load = async () => {
-      const { data } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+      const { data, error: selErr } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
       if (data) { setMe(data as Profile); setReady(true); }
+      else if (selErr) { setAuthError(`Não foi possível carregar seu perfil (${selErr.code ?? "erro"}: ${selErr.message}). Rode supabase/migrations/0003_permissoes.sql no SQL Editor.`); setReady(true); }
       else if (tries++ < 5) setTimeout(load, 600);
       else {
         // Sem perfil (cadastro anterior ao banco): cria o próprio perfil.
         const u = session.user, meta = (u.user_metadata ?? {}) as Record<string, string>;
-        const { data: novo } = await supabase!.from("profiles")
+        const { data: novo, error: insErr } = await supabase!.from("profiles")
           .insert({ id: u.id, email: u.email, full_name: meta.full_name ?? meta.name ?? (u.email ?? "").split("@")[0], avatar_url: meta.avatar_url ?? null })
           .select("*").maybeSingle();
         if (novo) setMe(novo as Profile);
-        else setAuthError("Não foi possível carregar seu perfil. Confira se o banco foi criado (arquivos em supabase/migrations) e tente entrar de novo.");
+        else setAuthError(`Não foi possível carregar seu perfil${insErr ? ` (${insErr.code ?? "erro"}: ${insErr.message})` : ""}. Rode os arquivos de supabase/migrations no SQL Editor, incluindo o 0003_permissoes.sql.`);
         setReady(true);
       }
     };
