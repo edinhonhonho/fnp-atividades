@@ -3,18 +3,22 @@ import { DEMO, supabase } from "./supabase";
 import type { Area, Profile, Project, Task } from "./types";
 import { demoData } from "./demo";
 import { DAY, toISO, todayT } from "./dates";
-import { EXEMPLOS, MARCA_EXEMPLO } from "./exemplos";
+import { EXEMPLOS, MARCA_EXEMPLO, SUBEXEMPLOS } from "./exemplos";
+import { autoStatusOn, childrenMap, rollup } from "./tree";
 
 type NewTask = Partial<Omit<Task, "id" | "created_at" | "updated_at">>;
 
 interface Workspace {
   area: Area;
   me: Profile | null;
+  /** Gerentes e coordenação enxergam toda a equipe; membros, só o que é seu. */
+  seeAll: boolean;
   loading: boolean;
   error: string | null;
   tasks: Task[];
   projects: Project[];
   profiles: Profile[];
+  childrenOf: Map<string, Task[]>;
   profileById: Map<string, Profile>;
   projectById: Map<string, Project>;
   createTask: (t: NewTask) => Promise<Task | null>;
@@ -52,6 +56,10 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const demoRef = useRef(DEMO ? demoData() : null);
+  const seeAll = !me || me.role !== "membro";
+  const meRef = useRef(me);
+  meRef.current = me;
+  const mine = (t: Task) => { const m = meRef.current; return !m || m.role !== "membro" || t.assignee_id === m.id || t.created_by === m.id; };
 
   // ---------- load + realtime ----------
   useEffect(() => {
@@ -76,7 +84,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       if (!alive) return;
       const err = t.error || p.error || u.error;
       if (err) setError("Não foi possível carregar os dados. Verifique sua conexão e recarregue a página.");
-      setTasks((t.data as Task[]) ?? []);
+      setTasks(((t.data as Task[]) ?? []).filter(mine));
       setProjects((p.data as Project[]) ?? []);
       setProfiles((u.data as Profile[]) ?? []);
       setLoading(false);
@@ -86,7 +94,8 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       .channel(`ws-${area}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tasks", filter: `area=eq.${area}` }, (e) => {
         if (e.eventType === "DELETE") setTasks((l) => l.filter((x) => x.id !== (e.old as Task).id));
-        else setTasks((l) => upsert(l, e.new as Task));
+        else if (mine(e.new as Task)) setTasks((l) => upsert(l, e.new as Task));
+        else setTasks((l) => l.filter((x) => x.id !== (e.new as Task).id)); // deixou de ser sua
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "projects", filter: `area=eq.${area}` }, (e) => {
         if (e.eventType === "DELETE") setProjects((l) => l.filter((x) => x.id !== (e.old as Project).id));
@@ -110,6 +119,19 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
     [toast],
   );
 
+  /** Grava no estado e no banco os ajustes automáticos (horas e status) dos ancestrais. */
+  const applyRollup = useCallback(
+    (patches: Map<string, Partial<Task>>) => {
+      if (!patches.size) return;
+      setTasks((l) => l.map((x) => (patches.has(x.id) ? { ...x, ...patches.get(x.id) } : x)));
+      if (DEMO) return;
+      for (const [pid, patch] of patches) {
+        void supabase!.from("tasks").update(patch).eq("id", pid).then(({ error }) => error && fail("Não foi possível atualizar a atividade-mãe.", error));
+      }
+    },
+    [fail],
+  );
+
   // ---------- actions ----------
   const createTask = useCallback(
     async (t: NewTask): Promise<Task | null> => {
@@ -121,6 +143,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         description: "",
         notes: "",
         status: "todo",
+        parent_id: null,
         project_id: null,
         assignee_id: me?.id ?? null,
         start_date: null,
@@ -134,19 +157,25 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         updated_at: now,
         ...t,
       };
+      // subatividade herda o projeto da mãe
+      if (row.parent_id && t.project_id === undefined) row.project_id = tasksRef.current.find((x) => x.id === row.parent_id)?.project_id ?? null;
       setTasks((l) => [...l, row]);
+      if (row.parent_id) applyRollup(rollup([...tasksRef.current, row], row.parent_id, autoStatusOn(), toISO(todayT())));
       if (DEMO) return row;
       const { created_at, updated_at, updated_by, ...insert } = row;
       void created_at; void updated_at; void updated_by;
-      const { error } = await supabase!.from("tasks").insert(insert);
+      const body: Partial<typeof insert> = { ...insert };
+      if (body.parent_id == null) delete body.parent_id; // funciona mesmo antes da migração 0005
+      const { error } = await supabase!.from("tasks").insert(body);
       if (error) {
         setTasks((l) => l.filter((x) => x.id !== row.id));
+        if (row.parent_id) applyRollup(rollup(tasksRef.current.filter((x) => x.id !== row.id), row.parent_id, false, ""));
         fail("Não foi possível criar a atividade.", error);
         return null;
       }
       return row;
     },
-    [area, me, fail],
+    [area, me, fail, applyRollup],
   );
 
   const updateTask = useCallback(
@@ -167,6 +196,10 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
           return { ...x, ...patch, updated_at: new Date().toISOString(), updated_by: me?.id ?? null };
         }),
       );
+      if (atual?.parent_id && (patch.status !== undefined || patch.hours_spent !== undefined)) {
+        const next = tasksRef.current.map((x) => (x.id === id ? { ...x, ...patch } : x));
+        applyRollup(rollup(next, atual.parent_id, autoStatusOn(), toISO(todayT())));
+      }
       if (DEMO) return;
       const { error } = await supabase!.from("tasks").update(patch).eq("id", id);
       if (error) {
@@ -174,7 +207,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         fail("Não foi possível salvar a alteração.", error);
       }
     },
-    [me, fail],
+    [me, fail, applyRollup],
   );
 
   const seedExamples = useCallback(async () => {
@@ -191,6 +224,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       description: e.descr,
       notes: MARCA_EXEMPLO,
       status: e.status,
+      parent_id: null,
       project_id: projects.find((p) => p.name === e.projeto)?.id ?? null,
       assignee_id: lista[e.pessoa % lista.length]!.id,
       start_date: toISO(m0 + e.ini * DAY),
@@ -203,10 +237,31 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       created_at: now,
       updated_at: now,
     }));
+    for (const e of SUBEXEMPLOS) {
+      const mae = rows[e.pai]!;
+      rows.push({
+        ...mae,
+        id: crypto.randomUUID(),
+        title: e.titulo,
+        description: "",
+        status: e.status,
+        parent_id: mae.id,
+        assignee_id: lista[e.pessoa % lista.length]!.id,
+        start_date: toISO(m0 + e.ini * DAY),
+        end_date: toISO(m0 + e.fim * DAY),
+        due_date: toISO(m0 + e.prazo * DAY),
+        hours_spent: e.horas,
+        position: Date.now() + rows.length,
+      });
+    }
+    for (const mae of rows.filter((r) => !r.parent_id)) {
+      const k = rows.filter((r) => r.parent_id === mae.id);
+      if (k.length) mae.hours_spent = Math.round(k.reduce((a, r) => a + r.hours_spent, 0) * 10) / 10;
+    }
     const ids = new Set(rows.map((r) => r.id));
     setTasks((l) => [...l, ...rows]);
     if (DEMO) return;
-    const { error } = await supabase!.from("tasks").insert(rows.map(({ created_at, updated_at, updated_by, ...r }) => { void created_at; void updated_at; void updated_by; return r; }));
+    const { error } = await supabase!.from("tasks").insert(rows.map(({ created_at, updated_at, updated_by, ...r }) => { void created_at; void updated_at; void updated_by; const o: Record<string, unknown> = { ...r }; if (o.parent_id == null) delete o.parent_id; return o; }));
     if (error) {
       setTasks((l) => l.filter((x) => !ids.has(x.id)));
       fail("Não foi possível carregar os exemplos.", error);
@@ -225,19 +280,23 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
 
   const deleteTask = useCallback(
     async (id: string) => {
-      let prev: Task | undefined;
-      setTasks((l) => {
-        prev = l.find((x) => x.id === id);
-        return l.filter((x) => x.id !== id);
-      });
+      const antes = tasksRef.current;
+      const alvo = antes.find((x) => x.id === id);
+      // remove também todas as descendentes (o banco apaga em cascata)
+      const kids = childrenMap(antes);
+      const gone = new Set<string>();
+      const walk = (i: string) => { gone.add(i); (kids.get(i) ?? []).forEach((c) => walk(c.id)); };
+      walk(id);
+      setTasks((l) => l.filter((x) => !gone.has(x.id)));
+      if (alvo?.parent_id) applyRollup(rollup(antes.filter((x) => !gone.has(x.id)), alvo.parent_id, autoStatusOn(), toISO(todayT())));
       if (DEMO) return;
       const { error, count } = await supabase!.from("tasks").delete({ count: "exact" }).eq("id", id);
       if (error || count === 0) {
-        if (prev) setTasks((l) => upsert(l, prev!));
+        setTasks(antes);
         fail("Você não tem permissão para excluir esta atividade.", error);
       }
     },
-    [fail],
+    [fail, applyRollup],
   );
 
   const createProject = useCallback(
@@ -278,11 +337,13 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
     () => ({
       area,
       me,
+      seeAll,
       loading,
       error,
       tasks,
       projects,
       profiles,
+      childrenOf: childrenMap(tasks),
       profileById: new Map(profiles.map((p) => [p.id, p])),
       projectById: new Map(projects.map((p) => [p.id, p])),
       createTask,
@@ -295,7 +356,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       updateProfile,
       toast,
     }),
-    [area, me, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, updateProfile, toast],
+    [area, me, seeAll, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, updateProfile, toast],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

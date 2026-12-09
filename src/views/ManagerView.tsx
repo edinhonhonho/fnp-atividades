@@ -41,7 +41,7 @@ function hoursIn(t: Task, a: number, b: number) {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function ManagerView({ tasks }: { tasks: Task[] }) {
-  const { profiles, projects, projectById, profileById, updateProfile, me } = useWorkspace();
+  const { profiles, projects, projectById, profileById, updateProfile, me, childrenOf } = useWorkspace();
   const [period, setPeriod] = useState<Period>("mes");
   const [from, setFrom] = useState(toISO(todayT() - 30 * DAY));
   const [to, setTo] = useState(toISO(todayT()));
@@ -63,7 +63,8 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   const data = useMemo(() => {
     const per = new Map<string, Map<string, number>>();
     for (const t of tasks) {
-      if (!t.assignee_id) continue;
+      if (!t.assignee_id || childrenOf.get(t.id)?.length) continue; // mães só somam as filhas: contam as folhas
+      
       const h = hoursIn(t, a, b);
       if (!h) continue;
       if (!per.has(t.assignee_id)) per.set(t.assignee_id, new Map());
@@ -89,7 +90,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
       return { p, h, cap, base, segs, m };
     });
     return { projIds, stacks };
-  }, [tasks, a, b, basis, weeks, profiles, projects, projectById, profileById]);
+  }, [tasks, a, b, basis, weeks, profiles, projects, projectById, profileById, childrenOf]);
 
   const totH = data.stacks.reduce((s, x) => s + x.h, 0);
   const totCap = data.stacks.reduce((s, x) => s + x.cap, 0);

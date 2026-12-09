@@ -9,6 +9,7 @@ import { demoData } from "./lib/demo";
 import { MARCA_EXEMPLO } from "./lib/exemplos";
 import { Login } from "./components/Login";
 import { TaskPeek } from "./components/TaskPeek";
+import { QuickSearch } from "./components/QuickSearch";
 import { ProjectsDialog } from "./components/ProjectsDialog";
 import { Avatar, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
@@ -101,7 +102,8 @@ function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => vo
 // ============================================================ layout
 function Shell({ view }: { view: ViewKey }) {
   const ws = useWorkspace();
-  const { area, me, tasks, projects, profileById, loading, error, createTask } = ws;
+  const { area, me, tasks, projects, profileById, loading, error, createTask, seeAll } = ws;
+  const [quick, setQuick] = useState(false);
   const nav = useNavigate();
   const [open, setOpen] = useState<string | null>(null);
   const [showProjects, setShowProjects] = useState(false);
@@ -110,6 +112,7 @@ function Shell({ view }: { view: ViewKey }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setQuick((v) => !v); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -168,14 +171,14 @@ function Shell({ view }: { view: ViewKey }) {
           {VIEWS.map((x) => (
             <NavLink key={x.key} to={`/${area}/${x.key}`} className={`nav${x.key === view ? " on" : ""}`}>
               <x.icon />
-              {x.label}
+              {x.key === "gestao" && !seeAll ? "Minha alocação" : x.label}
             </NavLink>
           ))}
-          <button className={`nav${person === me?.id ? " on" : ""}`} onClick={() => { setPerson(person === me?.id ? null : me?.id ?? null); if (isMgr) nav(`/${area}/tabela`); }}>
+          {seeAll && <button className={`nav${person === me?.id ? " on" : ""}`} onClick={() => { setPerson(person === me?.id ? null : me?.id ?? null); if (isMgr) nav(`/${area}/tabela`); }}>
             <User />
             Minhas atividades
             <span className="count">{mineOpen || ""}</span>
-          </button>
+          </button>}
 
           <div className="side-label">
             Projetos
@@ -208,7 +211,7 @@ function Shell({ view }: { view: ViewKey }) {
           {!sideOpen && <button className="side-toggle open" onClick={toggleSide} title="Abrir barra lateral (Ctrl+B)" aria-label="Abrir barra lateral"><PanelLeftOpen size={17} /></button>}
           <span>{areaInfo.short}</span>
           <span className="sep">/</span>
-          <span style={{ color: "var(--ink)" }}>{v.label}</span>
+          <span style={{ color: "var(--ink)" }}>{v.key === "gestao" && !seeAll ? "Minha alocação" : v.label}</span>
           {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
           {!DEMO && !ws.loading && ws.area === "mobilidade" && (ws.tasks.some((t) => t.notes === MARCA_EXEMPLO)
             ? <button className="ex-btn" onClick={() => { if (confirm("Remover todas as atividades de exemplo? As suas atividades reais não são afetadas.")) void ws.clearExamples(); }}>Remover exemplos</button>
@@ -218,7 +221,7 @@ function Shell({ view }: { view: ViewKey }) {
           <div className="page-head">
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
             <p className="page-sub">
-              {isMgr ? "Onde cada pessoa da equipe está alocando seu tempo." : `${areaInfo.label} · atividades, prazos e horas da equipe.`}
+              {isMgr ? (seeAll ? "Onde cada pessoa da equipe está alocando seu tempo." : "Como você está alocando o seu tempo.") : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
             </p>
           </div>
 
@@ -226,13 +229,13 @@ function Shell({ view }: { view: ViewKey }) {
             {VIEWS.map((x) => (
               <NavLink key={x.key} to={`/${area}/${x.key}`} className={`vtab${x.key === view ? " on" : ""}`}>
                 <x.icon />
-                {x.label}
+                {x.key === "gestao" && !seeAll ? "Minha alocação" : x.label}
               </NavLink>
             ))}
             <span className="grow" />
             {!isMgr && (
               <>
-                <label className="search-box"><Search size={15} /><input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+                <label className="search-box"><Search size={15} /><input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} /><kbd className="kbd" onClick={() => setQuick(true)} title="Busca rápida">Ctrl K</kbd></label>
                 <button className="btn-new" onClick={newTask}><Plus />Nova</button>
               </>
             )}
@@ -241,7 +244,7 @@ function Shell({ view }: { view: ViewKey }) {
           {!isMgr && (
             <div className="filters">
               <FilterProject value={project} onChange={setProject} />
-              <FilterPerson value={person} onChange={setPerson} />
+              {seeAll && <FilterPerson value={person} onChange={setPerson} />}
               {view !== "quadro" && (
                 <button className={`fchip${hideDone ? " on" : ""}`} onClick={() => setHideDone(!hideDone)}>
                   {hideDone && <Check size={13} />} Ocultar concluídas
@@ -270,7 +273,8 @@ function Shell({ view }: { view: ViewKey }) {
         </div>
       </main>
 
-      {open && <TaskPeek id={open} onClose={closePeek} />}
+      {quick && <QuickSearch onPick={setOpen} onClose={() => setQuick(false)} />}
+      {open && <TaskPeek id={open} onClose={closePeek} onOpen={setOpen} />}
       {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
       {/* força re-render de nomes quando perfis chegam */}
       <span hidden>{profileById.size}</span>

@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Calendar, ChevronsRight, CircleDot, Clock, Flag, Tag, Trash2, User } from "lucide-react";
+import { Calendar, ChevronsRight, CircleDot, Clock, CornerLeftUp, Flag, Plus, Tag, Trash2, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
-import type { Task } from "../lib/types";
+import { STATUSES, type Task } from "../lib/types";
+import { AUTO_KEY, autoStatusOn, leavesUnder } from "../lib/tree";
+import { fmtHours } from "../lib/dates";
 import { HoursInput, PropValue } from "./props";
 import { displayName } from "./ui";
 import "./peek.css";
 
 /** Painel lateral de detalhe, no estilo "side peek" do Notion. */
-export function TaskPeek({ id, onClose }: { id: string; onClose: () => void }) {
-  const { tasks, updateTask, deleteTask, profileById, me } = useWorkspace();
+export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => void; onOpen: (id: string) => void }) {
+  const { tasks, updateTask, deleteTask, createTask, profileById, me, childrenOf } = useWorkspace();
+  const [novo, setNovo] = useState("");
+  const [auto, setAuto] = useState(autoStatusOn);
   const t = tasks.find((x) => x.id === id);
   const [confirm, setConfirm] = useState(false);
 
@@ -20,6 +24,16 @@ export function TaskPeek({ id, onClose }: { id: string; onClose: () => void }) {
   useEffect(() => { if (!t) onClose(); }, [t, onClose]);
   if (!t) return null;
 
+  const kids = childrenOf.get(t.id) ?? [];
+  const pai = t.parent_id ? tasks.find((x) => x.id === t.parent_id) : null;
+  const folhas = leavesUnder(t.id, childrenOf);
+  const feitas = folhas.filter((x) => x.status === "done").length;
+  const addSub = async () => {
+    const v = novo.trim();
+    if (!v) return;
+    setNovo("");
+    await createTask({ title: v, parent_id: t.id, assignee_id: t.assignee_id });
+  };
   const canDelete = !me || t.created_by === me.id || t.assignee_id === me.id || me.role !== "membro";
 
   return (
@@ -40,6 +54,9 @@ export function TaskPeek({ id, onClose }: { id: string; onClose: () => void }) {
               <button className="danger" onClick={() => { void deleteTask(t.id); onClose(); }}>Excluir</button>
             </div>
           )}
+          {pai && (
+            <button className="crumb-up" onClick={() => onOpen(pai.id)}><CornerLeftUp size={13} /> {pai.title || "Sem título"}</button>
+          )}
           <TitleField task={t} onSave={(v) => updateTask(t.id, { title: v })} />
           <div className="props">
             <Row icon={CircleDot} label="Status"><PropValue task={t} field="status" className="pv" /></Row>
@@ -49,8 +66,36 @@ export function TaskPeek({ id, onClose }: { id: string; onClose: () => void }) {
             <Row icon={Calendar} label="Início"><PropValue task={t} field="start_date" className="pv" /></Row>
             <Row icon={Calendar} label="Fim"><PropValue task={t} field="end_date" className="pv" /></Row>
             <Row icon={Clock} label="Tempo gasto">
-              <span className="pv hours"><HoursInput task={t} className="pv-in" /> <span className="muted">horas</span></span>
+              {kids.length ? (
+                <span className="pv hours" title="Soma das subatividades"><b>{fmtHours(t.hours_spent)}</b> <span className="muted">soma das subatividades</span></span>
+              ) : (
+                <span className="pv hours"><HoursInput task={t} className="pv-in" /> <span className="muted">horas</span></span>
+              )}
             </Row>
+          </div>
+          <div className="tblock subs">
+            <div className="tlabel">Subatividades{folhas.length > 0 && <span className="subcount"> · {feitas}/{folhas.length} concluídas</span>}</div>
+            {folhas.length > 0 && <div className="subbar"><i style={{ width: `${(feitas / folhas.length) * 100}%` }} /></div>}
+            {kids.map((k) => {
+              const st = STATUSES.find((s) => s.key === k.status)!;
+              return (
+                <button key={k.id} className="subrow" onClick={() => onOpen(k.id)}>
+                  <span className="sdot" style={{ background: st.color }} title={st.label} />
+                  <span className={`snm${k.status === "done" ? " done" : ""}`}>{k.title || "Sem título"}</span>
+                  <span className="muted">{displayName(profileById.get(k.assignee_id ?? "")).split(" ")[0]}</span>
+                </button>
+              );
+            })}
+            <div className="subadd">
+              <Plus size={14} />
+              <input value={novo} placeholder="Adicionar subatividade (Enter)" onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void addSub()} />
+            </div>
+            {kids.length > 0 && (
+              <label className="autost">
+                <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); try { localStorage.setItem(AUTO_KEY, e.target.checked ? "1" : "0"); } catch { /* ignora */ } }} />
+                Status das atividades-mãe muda sozinho conforme as subatividades
+              </label>
+            )}
           </div>
           <TextBlock label="Descrição" value={t.description} placeholder="O que precisa ser feito, entregas, contexto…" onSave={(v) => updateTask(t.id, { description: v })} />
           <TextBlock label="Observação" value={t.notes} placeholder="Pendências, links, anotações…" onSave={(v) => updateTask(t.id, { notes: v })} />

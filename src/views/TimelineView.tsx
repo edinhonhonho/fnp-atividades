@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
+import { flatten, rootsOf } from "../lib/tree";
 import { DAY, MONTHS, isWeekend, toISO, toT, todayT } from "../lib/dates";
 import { Avatar, displayName } from "../components/ui";
 import "./timeline.css";
@@ -11,7 +12,9 @@ const DW: Record<Zoom, number> = { dia: 36, semana: 14, mes: 5 };
 const LEFT = 280;
 
 export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { projectById, profileById, updateTask } = useWorkspace();
+  const { projectById, profileById, updateTask, childrenOf } = useWorkspace();
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
   const [zoom, setZoom] = useState<Zoom>(() => (localStorage.getItem("tl.zoom") as Zoom) || "semana");
   const [group, setGroup] = useState<"projeto" | "pessoa">(() => (localStorage.getItem("tl.group") as "projeto") || "projeto");
   const [closed, setClosed] = useState<Set<string>>(new Set());
@@ -40,7 +43,7 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
 
   const groups = useMemo(() => {
     const m = new Map<string, Task[]>();
-    for (const t of tasks) {
+    for (const t of rootsOf(tasks)) {
       const k = (group === "projeto" ? t.project_id : t.assignee_id) ?? "";
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(t);
@@ -92,8 +95,24 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
     return () => removeEventListener("pointermove", move);
   }, [drag?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Mãe: a barra cobre do início da primeira filha ao fim da última (calculado, não editável). */
+  const span = (t: Task): [number, number] | null => {
+    let lo: number | null = null, hi: number | null = null;
+    const walk = (x: Task) => {
+      const k = kidsVis.get(x.id);
+      if (k?.length) return k.forEach(walk);
+      const a = toT(x.start_date) ?? toT(x.end_date), b = toT(x.end_date) ?? toT(x.start_date);
+      if (a == null || b == null) return;
+      lo = lo == null ? Math.min(a, b) : Math.min(lo, a, b);
+      hi = hi == null ? Math.max(a, b) : Math.max(hi, a, b);
+    };
+    walk(t);
+    return lo == null || hi == null ? null : [lo, hi];
+  };
+
   const barGeom = (t: Task) => {
     let s = toT(t.start_date) ?? toT(t.end_date), e = toT(t.end_date) ?? toT(t.start_date);
+    if (kidsVis.get(t.id)?.length) { const sp = span(t); if (!sp) return null; return { left: x(sp[0]), width: Math.max(((sp[1] - sp[0]) / DAY + 1) * dw, 8) }; }
     if (s == null || e == null) return null;
     if (drag?.id === t.id) {
       if (drag.mode !== "r") s += drag.dd * DAY;
@@ -146,27 +165,34 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
                     </button>
                     <div className="tl-track" style={{ width: W }} />
                   </div>
-                  {!isClosed && g.list.map((t) => {
+                  {!isClosed && flatten(g.list, kidsVis, folded).map(({ t, depth, kids }) => {
                     const geo = barGeom(t);
                     const due = toT(t.due_date);
                     const c = projectById.get(t.project_id ?? "")?.color ?? "#9aa3ae";
                     return (
                       <div className="tl-row" key={t.id}>
-                        <button className="tl-left tl-task" onClick={() => onOpen(t.id)}>
+                        <div className="tl-left tl-task" style={{ paddingLeft: 12 + depth * 18 }}>
+                          {kids ? (
+                            <button className="tl-fold" onClick={() => setFolded((s) => { const n = new Set(s); n.has(t.id) ? n.delete(t.id) : n.add(t.id); return n; })} aria-label="Expandir ou recolher">
+                              {folded.has(t.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                            </button>
+                          ) : null}
+                          <button className="tl-open" onClick={() => onOpen(t.id)}>
                           {group === "projeto" ? <Avatar p={t.assignee_id ? profileById.get(t.assignee_id) : null} size={18} /> : <span className="dot" style={{ background: c }} />}
                           <span className="nm">{t.title || "Sem título"}</span>
-                        </button>
+                          </button>
+                        </div>
                         <div className="tl-track" style={{ width: W }}>
                           {geo && (
                             <div
-                              className={`tl-bar${t.status === "done" ? " done" : ""}${drag?.id === t.id ? " dragging" : ""}`}
+                              className={`tl-bar${t.status === "done" ? " done" : ""}${drag?.id === t.id ? " dragging" : ""}${kids ? " sum" : ""}`}
                               style={{ left: geo.left + 1, width: geo.width - 2, ["--c" as string]: c }}
-                              onPointerDown={(e) => { e.preventDefault(); setDrag({ id: t.id, mode: "move", x0: e.clientX, dd: 0 }); }}
+                              onPointerDown={(e) => { e.preventDefault(); if (kids) onOpen(t.id); else setDrag({ id: t.id, mode: "move", x0: e.clientX, dd: 0 }); }}
                               title={t.title}
                             >
-                              <span className="h l" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); setDrag({ id: t.id, mode: "l", x0: e.clientX, dd: 0 }); }} />
+                              {!kids && <span className="h l" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); setDrag({ id: t.id, mode: "l", x0: e.clientX, dd: 0 }); }} />}
                               <span className="lbl">{t.title}</span>
-                              <span className="h r" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); setDrag({ id: t.id, mode: "r", x0: e.clientX, dd: 0 }); }} />
+                              {!kids && <span className="h r" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); setDrag({ id: t.id, mode: "r", x0: e.clientX, dd: 0 }); }} />}
                             </div>
                           )}
                           {!geo && due == null && <span className="tl-nodate">sem datas</span>}

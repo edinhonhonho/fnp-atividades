@@ -1,0 +1,20 @@
+.qs-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(15, 30, 50, 0.28); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; animation: fade 0.12s; }
+.qs { width: min(620px, calc(100vw - 24px)); background: #fff; border-radius: 12px; box-shadow: 0 20px 60px rgba(15, 30, 50, 0.3), 0 0 0 1px rgba(15, 30, 50, 0.08); overflow: hidden; display: flex; flex-direction: column; max-height: 70vh; }
+.qs-in { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--line); color: var(--ink-3); }
+.qs-in input { flex: 1; border: 0; outline: 0; background: none; font-size: 16px; color: var(--ink); }
+.qs-scope { height: 26px; border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 0 10px; font-size: 12.5px; color: var(--ink-2); }
+.qs-scope.on { border-color: var(--blue); color: var(--blue); background: #f3f7fd; }
+.qs-list { overflow: auto; padding: 6px; flex: 1; }
+.qs-it { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; min-height: 38px; padding: 4px 10px; border-radius: 7px; font-size: 14px; }
+.qs-it.on { background: var(--hover); }
+.qs-it .sdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.qs-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.qs-t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.qs-t > span.done { color: var(--ink-3); text-decoration: line-through; font-weight: 500; }
+.qs-t small { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.qs-up { color: #b3bac3; flex: none; }
+.qs-p { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.qs-p i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.qs-w { font-size: 12.5px; }
+.qs-empty { padding: 28px; text-align: center; color: var(--ink-3); font-size: 14px; }
+.qs-foot { display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); background: #fafbfc; }

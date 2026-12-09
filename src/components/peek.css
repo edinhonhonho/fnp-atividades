@@ -26,3 +26,18 @@ button.pv:hover { background: var(--hover); }
 .confirm { display: flex; align-items: center; gap: 8px; background: #fdecea; border-radius: 8px; padding: 8px 10px; margin-bottom: 16px; font-size: 13px; }
 .confirm .danger { height: 28px; border: 0; border-radius: 6px; background: var(--danger); color: #fff; font-weight: 600; padding: 0 12px; }
 @media (max-width: 700px) { .peek-body { padding: 12px 20px 40px; } .prow { grid-template-columns: 120px 1fr; } }
+
+.crumb-up { display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--side); border-radius: 5px; padding: 2px 8px; font-size: 12.5px; color: var(--ink-2); margin-bottom: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumb-up:hover { background: var(--hover-2); color: var(--ink); }
+.subcount { font-weight: 500; }
+.subbar { height: 4px; background: var(--side); border-radius: 99px; overflow: hidden; margin: 2px 0 8px; }
+.subbar i { display: block; height: 100%; background: #1c8846; border-radius: 99px; }
+.subrow { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; height: 32px; padding: 0 6px; border-radius: 5px; font-size: 14px; }
+.subrow:hover { background: var(--hover); }
+.subrow .sdot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.subrow .snm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subrow .snm.done { color: var(--ink-3); text-decoration: line-through; }
+.subadd { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; color: var(--ink-3); }
+.subadd input { flex: 1; border: 0; outline: 0; background: none; font-size: 14px; }
+.subadd input::placeholder { color: #b3bac3; }
+.autost { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); margin-top: 8px; }

@@ -29,6 +29,7 @@ export interface Task {
   description: string;
   notes: string;
   status: Status;
+  parent_id: string | null;
   project_id: string | null;
   assignee_id: string | null;
   start_date: string | null;

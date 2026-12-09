@@ -18,3 +18,13 @@ export const EXEMPLOS: { titulo: string; descr: string; status: "todo" | "doing"
   { titulo: "Painel de velocidades por município", descr: "Espacializar dados da Routes API em H3 para as capitais.", status: "doing", projeto: "Google", pessoa: 5, ini: 0, fim: 21, prazo: 22, horas: 96 },
   { titulo: "Acompanhamento de editais de mobilidade", descr: "Acompanhar editais, prêmios e sinais para a equipe.", status: "todo", projeto: "Core FNP", pessoa: 5, ini: 15, fim: 25, prazo: 26, horas: 0 },
 ];
+
+/** Subatividades de exemplo: `pai` é o índice em EXEMPLOS. As horas da mãe passam a ser a soma das filhas. */
+export const SUBEXEMPLOS: { pai: number; titulo: string; status: "todo" | "doing" | "review" | "done"; pessoa: number; ini: number; fim: number; prazo: number; horas: number }[] = [
+  { pai: 0, titulo: "Coletar dados de sinistros 2021–2025", status: "done", pessoa: 0, ini: 0, fim: 5, prazo: 6, horas: 6 },
+  { pai: 0, titulo: "Mapear pontos críticos", status: "doing", pessoa: 1, ini: 6, fim: 14, prazo: 15, horas: 8 },
+  { pai: 0, titulo: "Redigir diagnóstico", status: "todo", pessoa: 0, ini: 14, fim: 18, prazo: 20, horas: 4 },
+  { pai: 13, titulo: "Baixar velocidades da Routes API", status: "done", pessoa: 5, ini: 0, fim: 4, prazo: 5, horas: 30 },
+  { pai: 13, titulo: "Espacializar em H3", status: "doing", pessoa: 5, ini: 5, fim: 15, prazo: 16, horas: 46 },
+  { pai: 13, titulo: "Montar painel por município", status: "todo", pessoa: 5, ini: 15, fim: 21, prazo: 22, horas: 20 },
+];

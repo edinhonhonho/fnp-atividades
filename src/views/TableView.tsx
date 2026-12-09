@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
+import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, CornerDownRight, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { STATUSES, type Task } from "../lib/types";
 import { fmtHours } from "../lib/dates";
+import { flatten, leavesUnder, rootsOf } from "../lib/tree";
 import { displayName, PersonLabel, Popover, ProjectTag, StatusPill, usePop } from "../components/ui";
 import { HoursInput, PropValue } from "../components/props";
 import "./table.css";
@@ -28,7 +29,10 @@ const GROUPS: { k: GroupKey; l: string }[] = [
 ];
 
 export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { updateTask, createTask, profileById, projectById, projects, profiles } = useWorkspace();
+  const { updateTask, createTask, profileById, projectById, projects, profiles, childrenOf } = useWorkspace();
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
+  const toggleFold = (id: string) => setFolded((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [groupBy, setGroupBy] = useState<GroupKey>(() => { try { const v = localStorage.getItem("f.group"); return v === "status" || v === "project_id" || v === "assignee_id" ? v : "none"; } catch { return "none"; } });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const gpop = usePop();
@@ -46,15 +50,16 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         default: return t[sort.k] ?? "￿";
       }
     };
-    return [...tasks].sort((a, b) => {
+    return rootsOf(tasks).sort((a, b) => {
       const x = val(a), y = val(b);
       return (x < y ? -1 : x > y ? 1 : 0) * sort.d;
     });
   }, [tasks, sort, profileById, projectById]);
 
-  const total = rows.reduce((s, t) => s + (+t.hours_spent || 0), 0);
+  const total = tasks.filter((t) => !kidsVis.get(t.id)?.length).reduce((s, t) => s + (+t.hours_spent || 0), 0);
   const add = async (prefill: Partial<Task> = {}) => {
     const t = await createTask(prefill);
+    if (t && prefill.parent_id) setFolded((c) => { const n = new Set(c); n.delete(prefill.parent_id!); return n; });
     if (t) setTimeout(() => document.querySelector<HTMLInputElement>(`[data-title="${t.id}"]`)?.focus(), 30);
   };
 
@@ -82,9 +87,19 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   const groupLabel = (value: string | null) =>
     groupBy === "status" ? <StatusPill s={value as Task["status"]} /> : groupBy === "project_id" ? <ProjectTag id={value} /> : <PersonLabel id={value} />;
 
-  const renderRow = (t: Task) => (
-    <tr key={t.id}>
-      <td className="c-title">
+  const renderRow = ({ t, depth, kids }: { t: Task; depth: number; kids: number }) => {
+    const folha = leavesUnder(t.id, childrenOf);
+    const feitas = folha.filter((x) => x.status === "done").length;
+    return (
+    <tr key={t.id} className={depth ? "sub" : ""}>
+      <td className="c-title" style={{ ["--ind" as string]: `${depth * 20}px` }}>
+        <span className="tw">
+          {kids ? (
+            <button className="fold" onClick={() => toggleFold(t.id)} aria-label={folded.has(t.id) ? "Expandir" : "Recolher"}>
+              {folded.has(t.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            </button>
+          ) : depth ? <CornerDownRight size={13} className="elb" /> : null}
+        </span>
         <input
           data-title={t.id}
           className="title-in"
@@ -94,9 +109,15 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
           onBlur={(e) => e.target.value !== t.title && updateTask(t.id, { title: e.target.value })}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         />
-        <button className="open-btn" onClick={() => onOpen(t.id)} title="Abrir">
-          <Maximize2 size={13} /> Abrir
-        </button>
+        {folha.length > 0 && <span className="prog" title={`${feitas} de ${folha.length} subatividades concluídas`}>{feitas}/{folha.length}</span>}
+        <span className="row-act">
+          <button className="open-btn" onClick={() => add({ parent_id: t.id })} title="Nova subatividade">
+            <Plus size={13} /> Sub
+          </button>
+          <button className="open-btn" onClick={() => onOpen(t.id)} title="Abrir">
+            <Maximize2 size={13} /> Abrir
+          </button>
+        </span>
       </td>
       <td><PropValue task={t} field="status" /></td>
       <td><PropValue task={t} field="project_id" /></td>
@@ -104,10 +125,11 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
       <td><PropValue task={t} field="due_date" /></td>
       <td><PropValue task={t} field="start_date" /></td>
       <td><PropValue task={t} field="end_date" /></td>
-      <td><HoursInput task={t} className="hours-in" /></td>
+      <td>{kids ? <span className="hours-sum" title="Soma das subatividades">{t.hours_spent ? fmtHours(t.hours_spent) : ""}</span> : <HoursInput task={t} className="hours-in" />}</td>
       <td />
     </tr>
-  );
+    );
+  };
 
   const current = GROUPS.find((g) => g.k === groupBy)!;
   return (
@@ -146,7 +168,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         </thead>
         {groupBy === "none" ? (
           <tbody>
-            {rows.map(renderRow)}
+            {flatten(rows, kidsVis, folded).map(renderRow)}
             <tr className="add-row">
               <td colSpan={9}>
                 <button onClick={() => add()}><Plus size={15} /> Nova atividade</button>
@@ -156,7 +178,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         ) : (
           groups.map((g) => {
             const closed = collapsed.has(g.key);
-            const hrs = g.rows.reduce((s, t) => s + (+t.hours_spent || 0), 0);
+            const hrs = flatten(g.rows, kidsVis, new Set()).filter((r) => !r.kids).reduce((s, r) => s + (+r.t.hours_spent || 0), 0);
             return (
               <tbody key={g.key} className="grp">
                 <tr className="grp-head">
@@ -171,7 +193,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
                     </div>
                   </td>
                 </tr>
-                {!closed && g.rows.map(renderRow)}
+                {!closed && flatten(g.rows, kidsVis, folded).map(renderRow)}
                 {!closed && (
                   <tr className="add-row">
                     <td colSpan={9}>

@@ -17,7 +17,7 @@ export function demoData() {
     full_name: name,
     avatar_url: null,
     area: "mobilidade",
-    role: i === 0 ? "gerente" : "membro",
+    role: i === 0 || id === "u-edinho" ? "gerente" : "membro",
     capacity_hours: 40,
     active: true,
   }));
@@ -42,6 +42,7 @@ export function demoData() {
     description,
     notes: "",
     status,
+    parent_id: null,
     project_id: project,
     assignee_id: who,
     start_date: d(s),
@@ -71,5 +72,23 @@ export function demoData() {
     task("Painel de velocidades por município", "p-goo", "u-edinho", "doing", 0, 21, T > m0 + 10 * DAY ? 9 : 22, 96, "Espacializar dados da Routes API em H3 para as capitais."),
     task("Radar de editais de mobilidade", "p-core", "u-edinho", "todo", 15, 25, 26, 0),
   ];
+  // subatividades de exemplo (a mãe soma as horas das filhas)
+  const sub = (pai: string, title: string, who: string, status: Status, s: number, e: number, due: number, h: number) => {
+    const m = tasks.find((x) => x.id === pai)!;
+    const t = task(title, m.project_id!, who, status, s, e, due, h);
+    t.parent_id = pai;
+    tasks.push(t);
+  };
+  sub("t-1", "Coletar dados de sinistros 2021–2025", "u-joao", "done", 0, 5, 6, 6);
+  sub("t-1", "Mapear pontos críticos", "u-lucas", "doing", 6, 14, 15, 8);
+  sub("t-1", "Redigir diagnóstico", "u-joao", "todo", 14, 18, 20, 4);
+  sub("t-14", "Baixar velocidades da Routes API", "u-edinho", "done", 0, 4, 5, 30);
+  sub("t-14", "Espacializar em H3", "u-edinho", "doing", 5, 15, 16, 46);
+  sub("t-14", "Montar painel por município", "u-edinho", "todo", 15, 21, 22, 20);
+  for (const pai of ["t-1", "t-14"]) {
+    const k = tasks.filter((x) => x.parent_id === pai);
+    const m = tasks.find((x) => x.id === pai)!;
+    m.hours_spent = k.reduce((a, x) => a + x.hours_spent, 0);
+  }
   return { profiles, projects, tasks };
 }

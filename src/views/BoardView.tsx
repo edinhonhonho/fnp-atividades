@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Clock, Flag, Plus } from "lucide-react";
+import { Clock, Flag, ListTree, Plus } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { STATUSES, type Status, type Task } from "../lib/types";
+import { leavesUnder, rootsOf } from "../lib/tree";
 import { fmtHours, fmtShort, isLate } from "../lib/dates";
 import { PersonLabel, ProjectTag, StatusPill } from "../components/ui";
 import "./board.css";
 
 export function BoardView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { updateTask, createTask } = useWorkspace();
+  const { updateTask, createTask, childrenOf } = useWorkspace();
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ s: Status; i: number } | null>(null);
 
-  const cols = STATUSES.map((s) => ({ ...s, items: tasks.filter((t) => t.status === s.key).sort((a, b) => a.position - b.position) }));
+  const cols = STATUSES.map((s) => ({ ...s, items: rootsOf(tasks).filter((t) => t.status === s.key).sort((a, b) => a.position - b.position) }));
 
   const drop = (s: Status) => {
     if (!drag || !over) return;
@@ -63,6 +64,7 @@ export function BoardView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
                 <div className="bmeta">
                   <PersonLabel id={t.assignee_id} size={20} short />
                   <span className="grow" />
+                  {(() => { const f = leavesUnder(t.id, childrenOf); return f.length > 0 && <span className="m" title="Subatividades concluídas"><ListTree size={13} />{f.filter((x) => x.status === "done").length}/{f.length}</span>; })()}
                   {t.hours_spent > 0 && <span className="m"><Clock size={13} />{fmtHours(t.hours_spent)}</span>}
                   {t.due_date && (
                     <span className={`m${isLate(t.due_date, t.status) ? " late" : ""}`}>
