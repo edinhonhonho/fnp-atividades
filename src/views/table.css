@@ -7,7 +7,7 @@
 .th-in .srt { color: var(--blue); }
 .dbt td { height: 36px; border-bottom: 1px solid var(--line); padding: 0; vertical-align: middle; font-size: 13.5px; }
 .dbt tbody tr:hover td { background: #fafbfc; }
-.c-title { position: relative; display: flex; align-items: center; padding-left: var(--ind, 0px); }
+.dbt td.c-title { position: relative; display: flex; align-items: center; padding-left: var(--ind, 0px); }
 .tw { flex: none; width: 24px; display: grid; place-items: center; margin-left: 4px; }
 .fold { width: 20px; height: 20px; border: 0; background: none; border-radius: 4px; display: grid; place-items: center; color: var(--ink-3); }
 .fold:hover { background: var(--hover-2); color: var(--ink); }
