@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Table2, TrafficCone, User, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Settings2, Table2, TrafficCone, User, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
@@ -10,6 +10,7 @@ import { MARCA_EXEMPLO } from "./lib/exemplos";
 import { Login } from "./components/Login";
 import { TaskPeek } from "./components/TaskPeek";
 import { QuickSearch } from "./components/QuickSearch";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { ProjectsDialog } from "./components/ProjectsDialog";
 import { Avatar, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
@@ -107,6 +108,7 @@ function Shell({ view }: { view: ViewKey }) {
   const nav = useNavigate();
   const [open, setOpen] = useState<string | null>(null);
   const [showProjects, setShowProjects] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("f.side") !== "0"; } catch { return true; } });
   const toggleSide = useCallback(() => setSideOpen((v) => { try { localStorage.setItem("f.side", v ? "0" : "1"); } catch { /* ignora */ } return !v; }), []);
   useEffect(() => {
@@ -200,6 +202,7 @@ function Shell({ view }: { view: ViewKey }) {
           <div className="user">
             <Avatar p={me} size={28} />
             <div className="nm">{displayName(me)}<small>{me?.email}</small></div>
+            <button className="tool" title="Configurações" onClick={() => setShowSettings(true)}><Settings size={15} /></button>
             {!DEMO && <button className="tool" title="Sair" onClick={signOut}><LogOut size={15} /></button>}
           </div>
         </div>
@@ -275,6 +278,7 @@ function Shell({ view }: { view: ViewKey }) {
 
       {quick && <QuickSearch onPick={setOpen} onClose={() => setQuick(false)} />}
       {open && <TaskPeek id={open} onClose={closePeek} onOpen={setOpen} />}
+      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
       {/* força re-render de nomes quando perfis chegam */}
       <span hidden>{profileById.size}</span>

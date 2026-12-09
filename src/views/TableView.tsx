@@ -29,11 +29,13 @@ const GROUPS: { k: GroupKey; l: string }[] = [
 ];
 
 export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { updateTask, createTask, profileById, projectById, projects, profiles, childrenOf } = useWorkspace();
+  const { updateTask, createTask, profileById, projectById, projects, profiles, childrenOf, seeAll } = useWorkspace();
+  const cols = useMemo(() => (seeAll ? COLS : COLS.filter((c) => c.k !== "assignee_id")), [seeAll]);
+  const span = cols.length + 1;
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
   const toggleFold = (id: string) => setFolded((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const [groupBy, setGroupBy] = useState<GroupKey>(() => { try { const v = localStorage.getItem("f.group"); return v === "status" || v === "project_id" || v === "assignee_id" ? v : "none"; } catch { return "none"; } });
+  const [groupBy, setGroupBy] = useState<GroupKey>(() => { try { const v = localStorage.getItem("f.group"); return v === "status" || v === "project_id" || (v === "assignee_id" && seeAll) ? v : "none"; } catch { return "none"; } });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const gpop = usePop();
   const pickGroup = (g: GroupKey) => { setGroupBy(g); setCollapsed(new Set()); gpop.close(); try { localStorage.setItem("f.group", g); } catch { /* ignora */ } };
@@ -121,7 +123,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
       </td>
       <td><PropValue task={t} field="status" /></td>
       <td><PropValue task={t} field="project_id" /></td>
-      <td><PropValue task={t} field="assignee_id" /></td>
+      {seeAll && <td><PropValue task={t} field="assignee_id" /></td>}
       <td><PropValue task={t} field="due_date" /></td>
       <td><PropValue task={t} field="start_date" /></td>
       <td><PropValue task={t} field="end_date" /></td>
@@ -131,7 +133,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
     );
   };
 
-  const current = GROUPS.find((g) => g.k === groupBy)!;
+  const current = GROUPS.find((g) => g.k === groupBy) ?? GROUPS[0]!;
   return (
     <div className="tbl-scroll">
       <div className="tbl-bar">
@@ -141,7 +143,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         {gpop.anchor && (
           <Popover anchor={gpop.anchor} onClose={gpop.close} width={220}>
             <div className="pop-label">Agrupar por</div>
-            {GROUPS.map((g) => (
+            {GROUPS.filter((g) => seeAll || g.k !== "assignee_id").map((g) => (
               <button key={g.k} className="opt" onClick={() => pickGroup(g.k)}>
                 {g.l}
                 {g.k === groupBy && <Check className="ck" />}
@@ -151,10 +153,10 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         )}
       </div>
       <table className="dbt">
-        <colgroup>{COLS.map((c) => <col key={c.k} style={{ width: c.w }} />)}<col /></colgroup>
+        <colgroup>{cols.map((c) => <col key={c.k} style={{ width: c.w }} />)}<col /></colgroup>
         <thead>
           <tr>
-            {COLS.map((c) => (
+            {cols.map((c) => (
               <th key={c.k} onClick={() => setSort((s) => ({ k: c.k, d: s.k === c.k ? (s.d === 1 ? -1 : 1) : 1 }))}>
                 <span className="th-in">
                   <c.icon size={14} />
@@ -170,7 +172,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
           <tbody>
             {flatten(rows, kidsVis, folded).map(renderRow)}
             <tr className="add-row">
-              <td colSpan={9}>
+              <td colSpan={span}>
                 <button onClick={() => add()}><Plus size={15} /> Nova atividade</button>
               </td>
             </tr>
@@ -182,7 +184,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
             return (
               <tbody key={g.key} className="grp">
                 <tr className="grp-head">
-                  <td colSpan={9}>
+                  <td colSpan={span}>
                     <div className="grp-in">
                       <button className="grp-tg" onClick={() => toggle(g.key)} aria-label={closed ? "Expandir grupo" : "Recolher grupo"}>
                         {closed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
@@ -196,7 +198,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
                 {!closed && flatten(g.rows, kidsVis, folded).map(renderRow)}
                 {!closed && (
                   <tr className="add-row">
-                    <td colSpan={9}>
+                    <td colSpan={span}>
                       <button onClick={() => add(prefillFor(g.value))}><Plus size={15} /> Nova atividade</button>
                     </td>
                   </tr>
@@ -208,7 +210,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         <tfoot>
           <tr>
             <td className="muted">{rows.length} {rows.length === 1 ? "atividade" : "atividades"}</td>
-            <td colSpan={6} />
+            <td colSpan={cols.length - 2} />
             <td className="sum"><span className="muted">Soma</span> {fmtHours(total)}</td>
             <td />
           </tr>

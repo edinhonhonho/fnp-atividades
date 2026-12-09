@@ -17,3 +17,10 @@
 .prj-add input { flex: 1; height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; outline: 0; }
 .prj-add input:focus { border-color: var(--blue-600); }
 .prj-add .btn-new { height: 32px; padding: 0 12px; }
+.set-sec { font-size: 12.5px; font-weight: 700; color: var(--ink-3); margin: 14px 0 6px; text-transform: none; }
+.set-me { margin: 0 0 6px; line-height: 1.5; }
+.set-note { font-size: 13px; margin: 0 0 8px; }
+.set-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line-2); }
+.set-nm { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; display: flex; flex-direction: column; }
+.set-nm small { font-weight: 400; color: var(--ink-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.set-row select { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: #fff; font-size: 13px; }

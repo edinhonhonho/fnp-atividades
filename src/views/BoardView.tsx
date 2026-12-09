@@ -8,7 +8,7 @@ import { PersonLabel, ProjectTag, StatusPill } from "../components/ui";
 import "./board.css";
 
 export function BoardView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { updateTask, createTask, childrenOf } = useWorkspace();
+  const { updateTask, createTask, childrenOf, seeAll } = useWorkspace();
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ s: Status; i: number } | null>(null);
 
@@ -62,7 +62,7 @@ export function BoardView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
                 <div className="bt">{t.title || <span className="muted">Sem título</span>}</div>
                 <ProjectTag id={t.project_id} />
                 <div className="bmeta">
-                  <PersonLabel id={t.assignee_id} size={20} short />
+                  {seeAll && <PersonLabel id={t.assignee_id} size={20} short />}
                   <span className="grow" />
                   {(() => { const f = leavesUnder(t.id, childrenOf); return f.length > 0 && <span className="m" title="Subatividades concluídas"><ListTree size={13} />{f.filter((x) => x.status === "done").length}/{f.length}</span>; })()}
                   {t.hours_spent > 0 && <span className="m"><Clock size={13} />{fmtHours(t.hours_spent)}</span>}

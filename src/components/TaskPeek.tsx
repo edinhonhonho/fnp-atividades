@@ -10,7 +10,7 @@ import "./peek.css";
 
 /** Painel lateral de detalhe, no estilo "side peek" do Notion. */
 export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => void; onOpen: (id: string) => void }) {
-  const { tasks, updateTask, deleteTask, createTask, profileById, me, childrenOf } = useWorkspace();
+  const { tasks, updateTask, deleteTask, createTask, profileById, me, childrenOf, seeAll } = useWorkspace();
   const [novo, setNovo] = useState("");
   const [auto, setAuto] = useState(autoStatusOn);
   const t = tasks.find((x) => x.id === id);
@@ -32,7 +32,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
     const v = novo.trim();
     if (!v) return;
     setNovo("");
-    await createTask({ title: v, parent_id: t.id, assignee_id: t.assignee_id });
+    await createTask({ title: v, parent_id: t.id, assignee_id: seeAll ? t.assignee_id : me?.id ?? null });
   };
   const canDelete = !me || t.created_by === me.id || t.assignee_id === me.id || me.role !== "membro";
 
@@ -61,7 +61,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
           <div className="props">
             <Row icon={CircleDot} label="Status"><PropValue task={t} field="status" className="pv" /></Row>
             <Row icon={Tag} label="Projeto"><PropValue task={t} field="project_id" className="pv" /></Row>
-            <Row icon={User} label="Responsável"><PropValue task={t} field="assignee_id" className="pv" /></Row>
+            {seeAll && <Row icon={User} label="Responsável"><PropValue task={t} field="assignee_id" className="pv" /></Row>}
             <Row icon={Flag} label="Prazo"><PropValue task={t} field="due_date" className="pv" /></Row>
             <Row icon={Calendar} label="Início"><PropValue task={t} field="start_date" className="pv" /></Row>
             <Row icon={Calendar} label="Fim"><PropValue task={t} field="end_date" className="pv" /></Row>
@@ -82,7 +82,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
                 <button key={k.id} className="subrow" onClick={() => onOpen(k.id)}>
                   <span className="sdot" style={{ background: st.color }} title={st.label} />
                   <span className={`snm${k.status === "done" ? " done" : ""}`}>{k.title || "Sem título"}</span>
-                  <span className="muted">{displayName(profileById.get(k.assignee_id ?? "")).split(" ")[0]}</span>
+                  {seeAll && <span className="muted">{displayName(profileById.get(k.assignee_id ?? "")).split(" ")[0]}</span>}
                 </button>
               );
             })}

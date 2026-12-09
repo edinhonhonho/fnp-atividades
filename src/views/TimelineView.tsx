@@ -12,11 +12,12 @@ const DW: Record<Zoom, number> = { dia: 36, semana: 14, mes: 5 };
 const LEFT = 280;
 
 export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { projectById, profileById, updateTask, childrenOf } = useWorkspace();
+  const { projectById, profileById, updateTask, childrenOf, seeAll } = useWorkspace();
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
   const [zoom, setZoom] = useState<Zoom>(() => (localStorage.getItem("tl.zoom") as Zoom) || "semana");
   const [group, setGroup] = useState<"projeto" | "pessoa">(() => (localStorage.getItem("tl.group") as "projeto") || "projeto");
+  const groupBy: "projeto" | "pessoa" = seeAll ? group : "projeto";
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [drag, setDrag] = useState<{ id: string; mode: "move" | "l" | "r"; x0: number; dd: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -44,15 +45,15 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
   const groups = useMemo(() => {
     const m = new Map<string, Task[]>();
     for (const t of rootsOf(tasks)) {
-      const k = (group === "projeto" ? t.project_id : t.assignee_id) ?? "";
+      const k = (groupBy === "projeto" ? t.project_id : t.assignee_id) ?? "";
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(t);
     }
-    const label = (k: string) => (group === "projeto" ? projectById.get(k)?.name ?? "Sem projeto" : k ? displayName(profileById.get(k)) : "Sem responsável");
+    const label = (k: string) => (groupBy === "projeto" ? projectById.get(k)?.name ?? "Sem projeto" : k ? displayName(profileById.get(k)) : "Sem responsável");
     return [...m.entries()]
       .map(([k, list]) => ({ k, label: label(k), list: list.sort((a, b) => (a.start_date ?? a.due_date ?? "￿").localeCompare(b.start_date ?? b.due_date ?? "￿")) }))
       .sort((a, b) => (a.k ? 0 : 1) - (b.k ? 0 : 1) || a.label.localeCompare(b.label));
-  }, [tasks, group, projectById, profileById]);
+  }, [tasks, groupBy, projectById, profileById]);
 
   // cabeçalho
   const header = useMemo(() => {
@@ -125,11 +126,12 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
   return (
     <div>
       <div className="tl-tools">
+        {seeAll && <>
         <span className="muted">Agrupar por</span>
         <div className="seg">
           <button className={group === "projeto" ? "on" : ""} onClick={() => setGroup("projeto")}>Projeto</button>
           <button className={group === "pessoa" ? "on" : ""} onClick={() => setGroup("pessoa")}>Pessoa</button>
-        </div>
+        </div></>}
         <span className="grow" />
         <div className="seg">
           {(["dia", "semana", "mes"] as Zoom[]).map((z) => (
@@ -153,7 +155,7 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
             {zoom === "dia" && header.ticks.filter((d) => d.we).map((d, i) => <div key={i} className="tl-we" style={{ left: LEFT + d.left, width: d.w }} />)}
             {groups.map((g) => {
               const isClosed = closed.has(g.k);
-              const color = group === "projeto" ? projectById.get(g.k)?.color ?? "#9aa3ae" : null;
+              const color = groupBy === "projeto" ? projectById.get(g.k)?.color ?? "#9aa3ae" : null;
               return (
                 <div key={g.k || "none"}>
                   <div className="tl-row tl-grp">
@@ -178,7 +180,7 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
                             </button>
                           ) : null}
                           <button className="tl-open" onClick={() => onOpen(t.id)}>
-                          {group === "projeto" ? <Avatar p={t.assignee_id ? profileById.get(t.assignee_id) : null} size={18} /> : <span className="dot" style={{ background: c }} />}
+                          {groupBy === "projeto" ? (seeAll ? <Avatar p={t.assignee_id ? profileById.get(t.assignee_id) : null} size={18} /> : <span className="dot" style={{ background: c }} />) : <span className="dot" style={{ background: c }} />}
                           <span className="nm">{t.title || "Sem título"}</span>
                           </button>
                         </div>
