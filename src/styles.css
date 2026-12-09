@@ -129,12 +129,6 @@ button { cursor: pointer; }
   .page-head, .dbbar, .content, .filters { padding-left: 18px; padding-right: 18px; }
 }
 
-/* ---------- ferramentas FNP ---------- */
-.tools { display: grid; gap: 1px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
-.tool-item { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: var(--radius); color: var(--ink-2); text-decoration: none; font-size: 13.5px; }
-.tool-item img { width: 20px; height: 20px; border-radius: 5px; flex: none; }
-.tool-item:hover { background: var(--hover); }
-.tool-item.on { color: var(--navy); font-weight: 600; }
 
 /* ---------- seletor de data ---------- */
 .pop:has(.datepick) { max-height: none; }

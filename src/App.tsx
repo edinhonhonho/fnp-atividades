@@ -193,11 +193,6 @@ function Shell({ view }: { view: ViewKey }) {
           </button>
         </div>
         <div className="side-foot">
-          <div className="tools">
-            <div className="side-label" style={{ padding: "2px 8px 4px" }}>Ferramentas FNP</div>
-            <span className="tool-item on"><img src="/marca/icone-atividades.svg" alt="" />Atividades</span>
-            <a className="tool-item" href="https://radarmobilidade.vercel.app" target="_blank" rel="noreferrer"><img src="/marca/icone-radar.svg" alt="" />Radar</a>
-          </div>
           <div className="user">
             <Avatar p={me} size={28} />
             <div className="nm">{displayName(me)}<small>{me?.email}</small></div>
