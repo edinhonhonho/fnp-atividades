@@ -1,0 +1,7 @@
+.boot { height: 100%; display: grid; place-items: center; }
+.boot .ws-logo { width: 44px; height: 44px; border-radius: 11px; animation: breathe 1.2s ease-in-out infinite; }
+.boot .ws-logo i { width: 22px; height: 6px; }
+@keyframes breathe { 50% { transform: scale(0.92); opacity: 0.7; } }
+.err-banner { background: #fdecea; color: #8c2b20; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; }
+.skeleton div { height: 36px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, #f4f5f7 25%, #eceef1 37%, #f4f5f7 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; margin-bottom: 4px; border-radius: 4px; }
+@keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }

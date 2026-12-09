@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, Plus, Search, Settings2, Table2, TrafficCone, User, X } from "lucide-react";
+import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
+import { WorkspaceProvider, useWorkspace } from "./lib/store";
+import { AREAS, type Area, type Profile } from "./lib/types";
+import { demoData } from "./lib/demo";
+import { Login } from "./components/Login";
+import { Pattern } from "./components/Pattern";
+import { TaskPeek } from "./components/TaskPeek";
+import { ProjectsDialog } from "./components/ProjectsDialog";
+import { Avatar, Popover, displayName, usePop } from "./components/ui";
+import { TableView } from "./views/TableView";
+import { BoardView } from "./views/BoardView";
+import { TimelineView } from "./views/TimelineView";
+import { ManagerView } from "./views/ManagerView";
+
+const VIEWS = [
+  { key: "tabela", label: "Tabela", icon: Table2 },
+  { key: "quadro", label: "Quadro", icon: Columns3 },
+  { key: "linha-do-tempo", label: "Linha do tempo", icon: GanttChartSquare },
+  { key: "gestao", label: "Gestão", icon: BarChart3 },
+] as const;
+type ViewKey = (typeof VIEWS)[number]["key"];
+
+// ============================================================ auth
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [me, setMe] = useState<Profile | null>(DEMO ? demoData().profiles.find((p) => p.id === "u-edinho")! : null);
+  const [ready, setReady] = useState(DEMO);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toast = useCallback((m: string) => {
+    setToastMsg(m);
+    window.clearTimeout((toast as unknown as { h?: number }).h);
+    (toast as unknown as { h?: number }).h = window.setTimeout(() => setToastMsg(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    if (DEMO) return;
+    const sb = supabase!;
+    sb.auth.getSession().then(({ data }) => { setSession(data.session); if (!data.session) setReady(true); });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (DEMO || !session) return;
+    const email = session.user.email;
+    if (!isAllowedEmail(email)) {
+      setAuthError(`A conta ${email} não é da FNP. Entre com seu e-mail @${ALLOWED_DOMAIN}.`);
+      void supabase!.auth.signOut();
+      setReady(true);
+      return;
+    }
+    let tries = 0;
+    const load = async () => {
+      const { data } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+      if (data) { setMe(data as Profile); setReady(true); }
+      else if (tries++ < 5) setTimeout(load, 600);
+      else { setAuthError("Não foi possível carregar seu perfil. Tente entrar de novo."); setReady(true); }
+    };
+    void load();
+  }, [session]);
+
+  if (!ready) return <div className="boot"><div className="ws-logo"><i /><i /></div></div>;
+  if (!DEMO && (!session || !me)) return <Login error={authError} />;
+
+  return (
+    <>
+      <Routes>
+        <Route path="/:area/:view" element={<Workspace me={me} toast={toast} />} />
+        <Route path="*" element={<Navigate to={`/${me?.area ?? "mobilidade"}/tabela`} replace />} />
+      </Routes>
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+    </>
+  );
+}
+
+function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => void }) {
+  const { area, view } = useParams();
+  if (!AREAS.some((a) => a.key === area) || !VIEWS.some((v) => v.key === view)) return <Navigate to="/mobilidade/tabela" replace />;
+  return (
+    <WorkspaceProvider area={area as Area} me={me} toast={toast}>
+      <Shell view={view as ViewKey} />
+    </WorkspaceProvider>
+  );
+}
+
+// ============================================================ layout
+function Shell({ view }: { view: ViewKey }) {
+  const ws = useWorkspace();
+  const { area, me, tasks, projects, profileById, loading, error, createTask } = ws;
+  const nav = useNavigate();
+  const [open, setOpen] = useState<string | null>(null);
+  const [showProjects, setShowProjects] = useState(false);
+  const [q, setQ] = useState("");
+  const [project, setProject] = useState<string | null>(null);
+  const [person, setPerson] = useState<string | null>(null);
+  const [hideDone, setHideDone] = useState(() => localStorage.getItem("f.hideDone") === "1");
+  useEffect(() => localStorage.setItem("f.hideDone", hideDone ? "1" : "0"), [hideDone]);
+  useEffect(() => { setProject(null); setOpen(null); }, [area]);
+
+  const areaInfo = AREAS.find((a) => a.key === area)!;
+  const v = VIEWS.find((x) => x.key === view)!;
+  const isMgr = view === "gestao";
+
+  const visible = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return tasks.filter((t) =>
+      (!project || t.project_id === project) &&
+      (!person || t.assignee_id === person) &&
+      (!hideDone || view === "quadro" || isMgr || t.status !== "done") &&
+      (!s || `${t.title} ${t.description} ${t.notes}`.toLowerCase().includes(s)),
+    );
+  }, [tasks, q, project, person, hideDone, view, isMgr]);
+
+  const newTask = async () => {
+    const t = await createTask({ project_id: project, assignee_id: person ?? me?.id ?? null });
+    if (t) setOpen(t.id);
+  };
+  const closePeek = useCallback(() => setOpen(null), []);
+  const signOut = () => supabase?.auth.signOut();
+
+  const mineOpen = tasks.filter((t) => t.assignee_id === me?.id && t.status !== "done").length;
+
+  return (
+    <div className="shell">
+      {/* ---------------- sidebar ---------------- */}
+      <aside className="side">
+        <div className="side-top">
+          <div className="ws">
+            <div className="ws-logo"><i /><i /></div>
+            <div><b>Atividades FNP</b><small>Mobilidade e Meio Ambiente</small></div>
+          </div>
+        </div>
+        <div className="side-scroll">
+          <div className="side-label">Gerências</div>
+          {AREAS.map((a) => (
+            <NavLink key={a.key} to={`/${a.key}/${view}`} className={({ isActive }) => `nav${isActive || a.key === area ? " on" : ""}`}>
+              {a.key === "mobilidade" ? <TrafficCone /> : <Leaf />}
+              {a.short}
+            </NavLink>
+          ))}
+
+          <div className="side-label">Visões</div>
+          {VIEWS.map((x) => (
+            <NavLink key={x.key} to={`/${area}/${x.key}`} className={`nav${x.key === view ? " on" : ""}`}>
+              <x.icon />
+              {x.label}
+            </NavLink>
+          ))}
+          <button className={`nav${person === me?.id ? " on" : ""}`} onClick={() => { setPerson(person === me?.id ? null : me?.id ?? null); if (isMgr) nav(`/${area}/tabela`); }}>
+            <User />
+            Minhas atividades
+            <span className="count">{mineOpen || ""}</span>
+          </button>
+
+          <div className="side-label">
+            Projetos
+            <button title="Gerenciar projetos" onClick={() => setShowProjects(true)}><Settings2 size={14} /></button>
+          </div>
+          {projects.filter((p) => !p.archived).map((p) => (
+            <button key={p.id} className={`nav${project === p.id ? " on" : ""}`} onClick={() => setProject(project === p.id ? null : p.id)}>
+              <span className="dot" style={{ background: p.color, width: 10, height: 10, margin: "0 3px" }} />
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+              <span className="count">{tasks.filter((t) => t.project_id === p.id && t.status !== "done").length || ""}</span>
+            </button>
+          ))}
+          <button className="nav" onClick={() => setShowProjects(true)} style={{ color: "var(--ink-3)" }}>
+            <Plus />
+            Novo projeto
+          </button>
+        </div>
+        <div className="side-foot">
+          <div className="user">
+            <Avatar p={me} size={28} />
+            <div className="nm">{displayName(me)}<small>{me?.email}</small></div>
+            {!DEMO && <button className="tool" title="Sair" onClick={signOut}><LogOut size={15} /></button>}
+          </div>
+        </div>
+      </aside>
+
+      {/* ---------------- main ---------------- */}
+      <main className="main">
+        <div className="crumbs">
+          <span>{areaInfo.short}</span>
+          <span className="sep">/</span>
+          <span style={{ color: "var(--ink)" }}>{v.label}</span>
+          {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
+        </div>
+        <div className="page">
+          <div className="cover"><Pattern opacity={0.3} scale={0.36} /></div>
+          <div className="page-head">
+            <div className="page-icon"><i /><i /></div>
+            <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
+            <p className="page-sub">
+              {isMgr ? "Onde cada pessoa da equipe está alocando seu tempo." : `${areaInfo.label} · atividades, prazos e horas da equipe.`}
+            </p>
+          </div>
+
+          <div className="dbbar">
+            {VIEWS.map((x) => (
+              <NavLink key={x.key} to={`/${area}/${x.key}`} className={`vtab${x.key === view ? " on" : ""}`}>
+                <x.icon />
+                {x.label}
+              </NavLink>
+            ))}
+            <span className="grow" />
+            {!isMgr && (
+              <>
+                <label className="search-box"><Search size={15} /><input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+                <button className="btn-new" onClick={newTask}><Plus />Nova</button>
+              </>
+            )}
+          </div>
+
+          {!isMgr && (
+            <div className="filters">
+              <FilterProject value={project} onChange={setProject} />
+              <FilterPerson value={person} onChange={setPerson} />
+              {view !== "quadro" && (
+                <button className={`fchip${hideDone ? " on" : ""}`} onClick={() => setHideDone(!hideDone)}>
+                  {hideDone && <Check size={13} />} Ocultar concluídas
+                </button>
+              )}
+              {(project || person || q) && (
+                <button className="fchip" onClick={() => { setProject(null); setPerson(null); setQ(""); }}><X size={13} /> Limpar filtros</button>
+              )}
+            </div>
+          )}
+
+          <div className="content">
+            {error && <div className="err-banner">{error}</div>}
+            {loading ? (
+              <div className="skeleton">{Array.from({ length: 6 }, (_, i) => <div key={i} />)}</div>
+            ) : view === "tabela" ? (
+              <TableView tasks={visible} onOpen={setOpen} />
+            ) : view === "quadro" ? (
+              <BoardView tasks={visible} onOpen={setOpen} />
+            ) : view === "linha-do-tempo" ? (
+              <TimelineView tasks={visible} onOpen={setOpen} />
+            ) : (
+              <ManagerView tasks={tasks} />
+            )}
+          </div>
+        </div>
+      </main>
+
+      {open && <TaskPeek id={open} onClose={closePeek} />}
+      {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
+      {/* força re-render de nomes quando perfis chegam */}
+      <span hidden>{profileById.size}</span>
+    </div>
+  );
+}
+
+function FilterProject({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const { projects, projectById } = useWorkspace();
+  const pop = usePop();
+  const p = value ? projectById.get(value) : null;
+  return (
+    <>
+      <button className={`fchip${p ? " on" : ""}`} onClick={pop.open}>
+        {p && <span className="dot" style={{ background: p.color }} />}
+        {p ? p.name : "Projeto"} <ChevronDown size={13} />
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close}>
+          <button className="opt" onClick={() => { onChange(null); pop.close(); }}>Todos os projetos{!value && <Check className="ck" />}</button>
+          <hr />
+          {projects.filter((x) => !x.archived).map((x) => (
+            <button key={x.id} className="opt" onClick={() => { onChange(x.id); pop.close(); }}>
+              <span className="dot" style={{ background: x.color }} />{x.name}{value === x.id && <Check className="ck" />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </>
+  );
+}
+
+function FilterPerson({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const { profiles, profileById, me, tasks } = useWorkspace();
+  const pop = usePop();
+  const p = value ? profileById.get(value) : null;
+  const people = profiles.filter((x) => x.id === me?.id || tasks.some((t) => t.assignee_id === x.id)).sort((a, b) => displayName(a).localeCompare(displayName(b)));
+  return (
+    <>
+      <button className={`fchip${p ? " on" : ""}`} onClick={pop.open}>
+        {p && <Avatar p={p} size={16} />}
+        {p ? (p.id === me?.id ? "Eu" : displayName(p)) : "Responsável"} <ChevronDown size={13} />
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close}>
+          <button className="opt" onClick={() => { onChange(null); pop.close(); }}>Toda a equipe{!value && <Check className="ck" />}</button>
+          <hr />
+          {people.map((x) => (
+            <button key={x.id} className="opt" onClick={() => { onChange(x.id); pop.close(); }}>
+              <Avatar p={x} />{displayName(x)}{x.id === me?.id && <span className="muted">(você)</span>}{value === x.id && <Check className="ck" />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </>
+  );
+}

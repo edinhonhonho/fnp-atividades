@@ -1,0 +1,19 @@
+.dlg-scrim { position: fixed; inset: 0; background: rgba(15, 30, 50, 0.3); z-index: 30; animation: fade 0.15s; }
+.dlg { position: fixed; left: 50%; top: 12vh; transform: translateX(-50%); width: min(560px, 94vw); max-height: 76vh; background: #fff; border-radius: 12px; box-shadow: var(--shadow-pop); z-index: 31; display: flex; flex-direction: column; animation: pop 0.15s ease-out; }
+.dlg-head { display: flex; align-items: center; padding: 16px 18px 8px; }
+.dlg-head h2 { flex: 1; margin: 0; font-family: var(--font-title); font-size: 19px; color: var(--navy); }
+.dlg-body { padding: 4px 18px 18px; overflow: auto; }
+.prj { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
+.prj.arch { opacity: 0.5; }
+.prj input { flex: 1; border: 1px solid transparent; border-radius: 5px; height: 30px; padding: 0 8px; outline: 0; font-weight: 500; }
+.prj input:hover { background: var(--hover); }
+.prj input:focus { border-color: var(--line); background: #fff; }
+.prj .n { font-size: 12px; white-space: nowrap; }
+.sw { display: flex; gap: 3px; }
+.sw button { width: 16px; height: 16px; border-radius: 4px; border: 0; padding: 0; opacity: 0.55; }
+.sw button.on { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
+.sw button:hover { opacity: 1; }
+.prj-add { display: flex; gap: 8px; margin-top: 14px; }
+.prj-add input { flex: 1; height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; outline: 0; }
+.prj-add input:focus { border-color: var(--blue-600); }
+.prj-add .btn-new { height: 32px; padding: 0 12px; }

@@ -1,0 +1,28 @@
+.mgr-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 14px; }
+.mgr-tools .grow { flex: 1; }
+.mgr-tools select, .mgr-tools input[type="date"] { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: #fff; font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.kpi { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; min-width: 0; }
+.kpi span { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.kpi b { font-family: var(--font-title); font-size: 26px; font-weight: 800; color: var(--navy); line-height: 1.25; }
+.kpi b.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi small { font-size: 12px; color: var(--ink-2); }
+.mgr-card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+.mgr-card h3 { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+.mgr-card > p.muted { margin: 0 0 10px; font-size: 12.5px; }
+.chart-box { width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 11px; height: 11px; border-radius: 3px; }
+.mt { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 640px; }
+.mt th { text-align: left; font-weight: 500; color: var(--ink-3); padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.mt td { padding: 7px 8px; border-bottom: 1px solid var(--line-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mt .r { text-align: right; }
+.mt .hd { display: inline-flex; align-items: center; gap: 6px; }
+.mt .hd i { width: 8px; height: 8px; border-radius: 2px; }
+.mt .muted { font-size: 12px; margin-left: 3px; }
+.cap { width: 64px; height: 28px; border: 1px solid var(--line); border-radius: 5px; text-align: right; padding: 0 6px; }
+.note { font-size: 12.5px; margin: 10px 0 0; }
+.ctip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12.5px; padding: 7px 10px; border-radius: 7px; z-index: 60; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); }
+.ctip b { display: block; font-size: 13px; }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

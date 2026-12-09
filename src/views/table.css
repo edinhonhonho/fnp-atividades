@@ -1,0 +1,26 @@
+.tbl-scroll { overflow-x: auto; margin: 0 -8px; padding: 0 8px; }
+.dbt { border-collapse: collapse; table-layout: fixed; min-width: 1270px; width: 100%; }
+.dbt th { height: 34px; text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; cursor: pointer; user-select: none; white-space: nowrap; }
+.dbt th + th, .dbt td + td { border-left: 1px solid var(--line); }
+.th-in { display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 34px; }
+.dbt th:hover .th-in { background: var(--hover); }
+.th-in .srt { color: var(--blue); }
+.dbt td { height: 36px; border-bottom: 1px solid var(--line); padding: 0; vertical-align: middle; font-size: 13.5px; }
+.dbt tbody tr:hover td { background: #fafbfc; }
+.c-title { position: relative; }
+.title-in { width: 100%; height: 36px; border: 0; outline: 0; background: none; padding: 0 74px 0 10px; font-weight: 600; text-overflow: ellipsis; }
+.title-in:focus { box-shadow: inset 0 0 0 2px rgba(37, 99, 176, 0.45); border-radius: 3px; background: #fff; }
+.open-btn { position: absolute; right: 6px; top: 7px; height: 22px; border: 1px solid var(--line); background: #fff; border-radius: 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); display: none; align-items: center; gap: 4px; padding: 0 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
+.dbt tr:hover .open-btn { display: inline-flex; }
+.open-btn:hover { background: var(--side); color: var(--ink); }
+.cell-btn { width: 100%; height: 36px; border: 0; background: none; text-align: left; padding: 0 8px; display: flex; align-items: center; overflow: hidden; border-radius: 0; }
+.cell-btn:hover { background: var(--hover); }
+.cell-btn .ph { opacity: 0; font-size: 13px; }
+.cell-btn:hover .ph { opacity: 1; }
+.hours-in { width: 100%; height: 36px; border: 0; outline: 0; background: none; text-align: right; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.hours-in:focus { box-shadow: inset 0 0 0 2px rgba(37, 99, 176, 0.45); background: #fff; }
+.add-row td { border-bottom: 0; }
+.add-row button { border: 0; background: none; color: var(--ink-3); height: 34px; padding: 0 8px; display: flex; align-items: center; gap: 6px; width: 100%; font-size: 13.5px; }
+.add-row button:hover { background: var(--hover); color: var(--ink); }
+.dbt tfoot td { border: 0; height: 34px; font-size: 12.5px; padding: 0 8px; }
+.dbt tfoot .sum { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

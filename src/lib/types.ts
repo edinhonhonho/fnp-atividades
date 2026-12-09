@@ -1,0 +1,59 @@
+export type Area = "mobilidade" | "meio-ambiente";
+export type Status = "todo" | "doing" | "review" | "done";
+export type Role = "membro" | "gerente" | "admin";
+
+export interface Profile {
+  id: string;
+  email: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  area: Area;
+  role: Role;
+  capacity_hours: number;
+  active: boolean;
+}
+
+export interface Project {
+  id: string;
+  area: Area;
+  name: string;
+  color: string;
+  position: number;
+  archived: boolean;
+}
+
+export interface Task {
+  id: string;
+  area: Area;
+  title: string;
+  description: string;
+  notes: string;
+  status: Status;
+  project_id: string | null;
+  assignee_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  due_date: string | null;
+  hours_spent: number;
+  position: number;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const AREAS: { key: Area; label: string; short: string }[] = [
+  { key: "mobilidade", label: "Gerência de Mobilidade Urbana", short: "Mobilidade Urbana" },
+  { key: "meio-ambiente", label: "Gerência de Meio Ambiente", short: "Meio Ambiente" },
+];
+
+export const STATUSES: { key: Status; label: string; color: string; bg: string; fg: string }[] = [
+  { key: "todo", label: "A fazer", color: "#9aa3ae", bg: "#eef0f3", fg: "#4b5563" },
+  { key: "doing", label: "Em andamento", color: "#1e4784", bg: "#e3ebf7", fg: "#1e4784" },
+  { key: "review", label: "Em revisão", color: "#eeaf19", bg: "#fcf1d4", fg: "#7a5500" },
+  { key: "done", label: "Concluído", color: "#1c8846", bg: "#ddf1e4", fg: "#156b37" },
+];
+
+/** Paleta de projetos derivada do MIV FNP, validada para daltonismo (ordem fixa). */
+export const PROJECT_COLORS = ["#2563b0", "#e0a213", "#1c8846", "#8a5cc2", "#d1495b", "#0f9fb0", "#a8702a"];
+export const UNALLOCATED = "#d5dae2";
