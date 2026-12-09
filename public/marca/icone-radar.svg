@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Radar">
   <defs><linearGradient id="fnp-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#103758"/><stop offset="1" stop-color="#1e4784"/></linearGradient></defs>
   <rect width="64" height="64" rx="16" fill="url(#fnp-tile)"/>
-  <circle cx="32" cy="32" r="18" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="6"/>
-  <path d="M32 32L44 20" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="43" cy="43" r="5" fill="#eeaf19"/>
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="5"/>
+  <path d="M32 32L51 32A19 19 0 0 0 44.2 17.4Z" fill="#ffffff" fill-opacity="0.85"/>
+  <circle cx="24" cy="42" r="5" fill="#eeaf19"/>
 </svg>
