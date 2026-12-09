@@ -59,7 +59,7 @@ Importe o repositório na Vercel. O framework é detectado como Vite. Em **Envir
 Todo mundo entra como `membro`. Para dar papel de gerente (que permite editar a capacidade semanal da equipe e excluir projetos), rode no SQL Editor:
 
 ```sql
-update public.profiles set role = 'gerente' where email = 'nome.sobrenome@fnp.org.br';
+update public.profiles set role = 'gerente' where email = 'nome.sobrenome@fnp.org.br';  -- exige a migração 0002
 ```
 
 Para dar o papel `admin`, que também pode mudar o papel de outras pessoas, use o mesmo comando com `'admin'`.
