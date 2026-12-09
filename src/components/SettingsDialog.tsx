@@ -35,7 +35,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 <div key={p.id} className="set-row">
                   <Avatar p={p} size={26} />
                   <div className="set-nm">{displayName(p)}<small>{p.email}</small></div>
-                  <select value={p.role} disabled={p.id === me?.id} title={p.id === me?.id ? "Você não pode alterar a sua própria função" : ""} onChange={(e) => void updateProfile(p.id, { role: e.target.value as Role })}>
+                  <select value={p.role} onChange={async (e) => {
+                    const role = e.target.value as Role;
+                    if (p.id === me?.id) {
+                      if (role !== "admin" && !team.some((x) => x.id !== p.id && x.role === "admin") && !confirm("Você é o único com função de Coordenação. Se mudar a sua, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
+                      if (role !== "admin" && !confirm(`Mudar a sua função para “${ROLE_LABEL[role]}”? Você perde o acesso a esta tela.`)) return;
+                      await updateProfile(p.id, { role });
+                      setTimeout(() => location.reload(), 600);
+                    } else void updateProfile(p.id, { role });
+                  }}>
                     {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </div>
