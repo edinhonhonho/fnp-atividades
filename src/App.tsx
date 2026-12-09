@@ -6,6 +6,7 @@ import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
+import { MARCA_EXEMPLO } from "./lib/exemplos";
 import { Login } from "./components/Login";
 import { TaskPeek } from "./components/TaskPeek";
 import { ProjectsDialog } from "./components/ProjectsDialog";
@@ -209,6 +210,9 @@ function Shell({ view }: { view: ViewKey }) {
           <span className="sep">/</span>
           <span style={{ color: "var(--ink)" }}>{v.label}</span>
           {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
+          {!DEMO && !ws.loading && ws.area === "mobilidade" && (ws.tasks.some((t) => t.notes === MARCA_EXEMPLO)
+            ? <button className="ex-btn" onClick={() => { if (confirm("Remover todas as atividades de exemplo? As suas atividades reais não são afetadas.")) void ws.clearExamples(); }}>Remover exemplos</button>
+            : <button className="ex-btn" onClick={() => void ws.seedExamples()}>Carregar dados de exemplo</button>)}
         </div>
         <div className="page">
           <div className="page-head">

@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DEMO, supabase } from "./supabase";
 import type { Area, Profile, Project, Task } from "./types";
 import { demoData } from "./demo";
-import { toISO, todayT } from "./dates";
+import { DAY, toISO, todayT } from "./dates";
+import { EXEMPLOS, MARCA_EXEMPLO } from "./exemplos";
 
 type NewTask = Partial<Omit<Task, "id" | "created_at" | "updated_at">>;
 
@@ -19,6 +20,8 @@ interface Workspace {
   createTask: (t: NewTask) => Promise<Task | null>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
+  seedExamples: () => Promise<void>;
+  clearExamples: () => Promise<void>;
   createProject: (name: string, color: string) => Promise<void>;
   updateProject: (id: string, patch: Partial<Project>) => Promise<void>;
   updateProfile: (id: string, patch: Partial<Profile>) => Promise<void>;
@@ -174,6 +177,52 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
     [me, fail],
   );
 
+  const seedExamples = useCallback(async () => {
+    if (!me) return;
+    const hoje = new Date();
+    const m0 = Date.UTC(hoje.getFullYear(), hoje.getMonth(), 1);
+    const pessoas = profiles.filter((p) => p.active).sort((a, b) => (a.full_name ?? a.email).localeCompare(b.full_name ?? b.email, "pt-BR"));
+    const lista = pessoas.length ? pessoas : [me];
+    const now = new Date().toISOString();
+    const rows: Task[] = EXEMPLOS.map((e, i) => ({
+      id: crypto.randomUUID(),
+      area,
+      title: e.titulo,
+      description: e.descr,
+      notes: MARCA_EXEMPLO,
+      status: e.status,
+      project_id: projects.find((p) => p.name === e.projeto)?.id ?? null,
+      assignee_id: lista[e.pessoa % lista.length]!.id,
+      start_date: toISO(m0 + e.ini * DAY),
+      end_date: toISO(m0 + e.fim * DAY),
+      due_date: toISO(m0 + e.prazo * DAY),
+      hours_spent: e.horas,
+      position: Date.now() + i,
+      created_by: me.id,
+      updated_by: null,
+      created_at: now,
+      updated_at: now,
+    }));
+    const ids = new Set(rows.map((r) => r.id));
+    setTasks((l) => [...l, ...rows]);
+    if (DEMO) return;
+    const { error } = await supabase!.from("tasks").insert(rows.map(({ created_at, updated_at, updated_by, ...r }) => { void created_at; void updated_at; void updated_by; return r; }));
+    if (error) {
+      setTasks((l) => l.filter((x) => !ids.has(x.id)));
+      fail("Não foi possível carregar os exemplos.", error);
+    } else toast(`${rows.length} atividades de exemplo carregadas.`);
+  }, [me, profiles, projects, area, fail, toast]);
+
+  const clearExamples = useCallback(async () => {
+    const ids = tasksRef.current.filter((t) => t.notes === MARCA_EXEMPLO).map((t) => t.id);
+    if (!ids.length) return;
+    setTasks((l) => l.filter((t) => !ids.includes(t.id)));
+    if (DEMO) return;
+    const { error } = await supabase!.from("tasks").delete().eq("area", area).eq("notes", MARCA_EXEMPLO);
+    if (error) fail("Não foi possível remover os exemplos.", error);
+    else toast("Exemplos removidos.");
+  }, [area, fail, toast]);
+
   const deleteTask = useCallback(
     async (id: string) => {
       let prev: Task | undefined;
@@ -239,12 +288,14 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       createTask,
       updateTask,
       deleteTask,
+      seedExamples,
+      clearExamples,
       createProject,
       updateProject,
       updateProfile,
       toast,
     }),
-    [area, me, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, createProject, updateProject, updateProfile, toast],
+    [area, me, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, updateProfile, toast],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
