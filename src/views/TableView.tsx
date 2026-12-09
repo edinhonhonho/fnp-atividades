@@ -94,7 +94,8 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
     const feitas = folha.filter((x) => x.status === "done").length;
     return (
     <tr key={t.id} className={depth ? "sub" : ""}>
-      <td className="c-title" style={{ ["--ind" as string]: `${depth * 20}px` }}>
+      <td className="c-title">
+        <div className="ct" style={{ paddingLeft: depth * 20 }}>
         <span className="tw">
           {kids ? (
             <button className="fold" onClick={() => toggleFold(t.id)} aria-label={folded.has(t.id) ? "Expandir" : "Recolher"}>
@@ -112,6 +113,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         />
         {folha.length > 0 && <span className="prog" title={`${feitas} de ${folha.length} subatividades concluídas`}>{feitas}/{folha.length}</span>}
+        </div>
         <span className="row-act">
           <button className="open-btn" onClick={() => add({ parent_id: t.id })} title="Nova subatividade">
             <Plus size={13} /> Sub
