@@ -35,10 +35,7 @@ button { cursor: pointer; }
 .side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .side-top { padding: 12px 10px 6px; }
 .ws { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); }
-.ws-logo { width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, var(--navy), var(--blue)); display: grid; place-content: center; gap: 3px; flex: none; }
-.ws-logo i { display: block; width: 14px; height: 4px; border-radius: 3px; }
-.ws-logo i:first-child { background: var(--gold); }
-.ws-logo i:last-child { background: var(--green); }
+.ws-logo { width: 28px; height: 28px; border-radius: 7px; display: block; flex: none; }
 .ws b { font-family: var(--font-title); font-weight: 800; font-size: 15px; color: var(--navy); display: block; line-height: 1.15; }
 .ws small { color: var(--ink-3); font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
 .side-scroll { flex: 1; overflow: auto; padding: 4px 10px 12px; }
@@ -67,10 +64,7 @@ button { cursor: pointer; }
 .cover { height: 104px; background: linear-gradient(90deg, var(--navy), var(--blue)); position: relative; overflow: hidden; }
 .cover svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .page-head { padding: 0 64px; max-width: 100%; }
-.page-icon { width: 64px; height: 64px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgba(16, 55, 88, 0.12); margin-top: -32px; position: relative; display: grid; place-content: center; gap: 7px; }
-.page-icon i { display: block; width: 34px; height: 10px; border-radius: 5px; }
-.page-icon i:first-child { background: var(--gold); }
-.page-icon i:last-child { background: var(--green); }
+.page-icon { width: 64px; height: 64px; border-radius: 16px; display: block; box-shadow: 0 6px 20px rgba(16, 55, 88, 0.18); margin-top: -32px; position: relative; }
 .page-title { font-family: var(--font-title); font-weight: 800; font-size: 34px; line-height: 1.15; color: var(--navy); margin: 12px 0 2px; letter-spacing: -0.3px; }
 .page-sub { color: var(--ink-2); margin: 0 0 18px; font-size: 14.5px; }
 
@@ -131,3 +125,10 @@ button { cursor: pointer; }
   .side { display: none; }
   .page-head, .dbbar, .content, .filters { padding-left: 18px; padding-right: 18px; }
 }
+
+/* ---------- ferramentas FNP ---------- */
+.tools { display: grid; gap: 1px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tool-item { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: var(--radius); color: var(--ink-2); text-decoration: none; font-size: 13.5px; }
+.tool-item img { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+.tool-item:hover { background: var(--hover); }
+.tool-item.on { color: var(--navy); font-weight: 600; }

@@ -74,7 +74,7 @@ export default function App() {
     void load();
   }, [session]);
 
-  if (!ready) return <div className="boot"><div className="ws-logo"><i /><i /></div></div>;
+  if (!ready) return <div className="boot"><img className="ws-logo" src="/marca/icone-atividades.svg" alt="" /></div>;
   if (!DEMO && (!session || !me)) return <Login error={authError} />;
 
   return (
@@ -141,8 +141,8 @@ function Shell({ view }: { view: ViewKey }) {
       <aside className="side">
         <div className="side-top">
           <div className="ws">
-            <div className="ws-logo"><i /><i /></div>
-            <div><b>Atividades FNP</b><small>Mobilidade e Meio Ambiente</small></div>
+            <img className="ws-logo" src="/marca/icone-atividades.svg" alt="" />
+            <div><b>Atividades</b><small>Mobilidade e Meio Ambiente</small></div>
           </div>
         </div>
         <div className="side-scroll">
@@ -184,6 +184,11 @@ function Shell({ view }: { view: ViewKey }) {
           </button>
         </div>
         <div className="side-foot">
+          <div className="tools">
+            <div className="side-label" style={{ padding: "2px 8px 4px" }}>Ferramentas FNP</div>
+            <span className="tool-item on"><img src="/marca/icone-atividades.svg" alt="" />Atividades</span>
+            <a className="tool-item" href="https://radarmobilidade.vercel.app" target="_blank" rel="noreferrer"><img src="/marca/icone-radar.svg" alt="" />Radar mobilidade</a>
+          </div>
           <div className="user">
             <Avatar p={me} size={28} />
             <div className="nm">{displayName(me)}<small>{me?.email}</small></div>
@@ -203,7 +208,7 @@ function Shell({ view }: { view: ViewKey }) {
         <div className="page">
           <div className="cover"><Pattern opacity={0.3} scale={0.36} /></div>
           <div className="page-head">
-            <div className="page-icon"><i /><i /></div>
+            <img className="page-icon" src="/marca/icone-atividades.svg" alt="" />
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
             <p className="page-sub">
               {isMgr ? "Onde cada pessoa da equipe está alocando seu tempo." : `${areaInfo.label} · atividades, prazos e horas da equipe.`}

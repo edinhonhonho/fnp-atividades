@@ -1,4 +1,4 @@
-# Atividades FNP
+# Atividades
 
 Ferramenta de controle de atividades da Coordenação de Mobilidade Urbana e Meio Ambiente da Frente Nacional de Prefeitas e Prefeitos (FNP). Começa pela Gerência de Mobilidade Urbana; a Gerência de Meio Ambiente já tem espaço próprio.
 

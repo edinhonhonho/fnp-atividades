@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#103758"/><rect x="8" y="10" width="16" height="5" rx="2.5" fill="#eeaf19"/><rect x="8" y="17" width="16" height="5" rx="2.5" fill="#1c8846"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Atividades">
+  <defs><linearGradient id="fnp-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#103758"/><stop offset="1" stop-color="#1e4784"/></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="url(#fnp-tile)"/>
+  <g fill="none" stroke-width="6" stroke-linecap="round">
+    <path d="M17 21h20" stroke="#ffffff"/>
+    <path d="M27 32h20" stroke="#eeaf19"/>
+    <path d="M19 43h14" stroke="#2fae5e"/>
+  </g>
+</svg>

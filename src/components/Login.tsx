@@ -52,7 +52,7 @@ export function Login({ error }: { error?: string | null }) {
       </svg>
       <section className="entrada-caixa">
         <img className="entrada-logo" alt="Frente Nacional de Prefeitas e Prefeitos" src="/marca/fnp-logo.svg" />
-        <h1>Controle de atividades</h1>
+        <h1>Atividades</h1>
         <p className="lede">
           Tabela, quadro e linha do tempo das atividades da Gerência de Mobilidade Urbana, com a dedicação da equipe por projeto.
         </p>
