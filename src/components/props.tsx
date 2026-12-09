@@ -37,7 +37,7 @@ export function PropValue({ task, field, className = "cell-btn" }: { task: Task;
         {view}
       </button>
       {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={pop.close} width={field.endsWith("date") ? 240 : 260}>
+        <Popover anchor={pop.anchor} onClose={pop.close} width={field.endsWith("date") ? 272 : 260}>
           {menu}
         </Popover>
       )}

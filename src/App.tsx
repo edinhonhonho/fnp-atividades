@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, Plus, Search, Settings2, Table2, TrafficCone, User, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Table2, TrafficCone, User, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
@@ -105,6 +105,15 @@ function Shell({ view }: { view: ViewKey }) {
   const nav = useNavigate();
   const [open, setOpen] = useState<string | null>(null);
   const [showProjects, setShowProjects] = useState(false);
+  const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("f.side") !== "0"; } catch { return true; } });
+  const toggleSide = useCallback(() => setSideOpen((v) => { try { localStorage.setItem("f.side", v ? "0" : "1"); } catch { /* ignora */ } return !v; }), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleSide]);
   const [q, setQ] = useState("");
   const [project, setProject] = useState<string | null>(null);
   const [person, setPerson] = useState<string | null>(null);
@@ -136,13 +145,14 @@ function Shell({ view }: { view: ViewKey }) {
   const mineOpen = tasks.filter((t) => t.assignee_id === me?.id && t.status !== "done").length;
 
   return (
-    <div className="shell">
+    <div className={`shell${sideOpen ? "" : " collapsed"}`}>
       {/* ---------------- sidebar ---------------- */}
       <aside className="side">
         <div className="side-top">
           <div className="ws">
             <img className="ws-logo" src="/marca/icone-atividades.svg" alt="" />
             <div><b>Atividades</b><small>Mobilidade e Meio Ambiente</small></div>
+            <button className="side-toggle" onClick={toggleSide} title="Recolher barra lateral (Ctrl+B)" aria-label="Recolher barra lateral"><PanelLeftClose size={17} /></button>
           </div>
         </div>
         <div className="side-scroll">
@@ -200,6 +210,7 @@ function Shell({ view }: { view: ViewKey }) {
       {/* ---------------- main ---------------- */}
       <main className="main">
         <div className="crumbs">
+          {!sideOpen && <button className="side-toggle open" onClick={toggleSide} title="Abrir barra lateral (Ctrl+B)" aria-label="Abrir barra lateral"><PanelLeftOpen size={17} /></button>}
           <span>{areaInfo.short}</span>
           <span className="sep">/</span>
           <span style={{ color: "var(--ink)" }}>{v.label}</span>

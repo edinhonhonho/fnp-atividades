@@ -13,9 +13,9 @@ const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
   { k: "status", l: "Status", icon: CircleDot, w: 150 },
   { k: "project_id", l: "Projeto", icon: Tag, w: 170 },
   { k: "assignee_id", l: "Responsável", icon: User, w: 180 },
+  { k: "due_date", l: "Prazo", icon: Flag, w: 112 },
   { k: "start_date", l: "Início", icon: Calendar, w: 104 },
   { k: "end_date", l: "Fim", icon: Calendar, w: 104 },
-  { k: "due_date", l: "Prazo", icon: Flag, w: 112 },
   { k: "hours_spent", l: "Horas", icon: Clock, w: 90 },
 ];
 
@@ -84,9 +84,9 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
               <td><PropValue task={t} field="status" /></td>
               <td><PropValue task={t} field="project_id" /></td>
               <td><PropValue task={t} field="assignee_id" /></td>
+              <td><PropValue task={t} field="due_date" /></td>
               <td><PropValue task={t} field="start_date" /></td>
               <td><PropValue task={t} field="end_date" /></td>
-              <td><PropValue task={t} field="due_date" /></td>
               <td><HoursInput task={t} className="hours-in" /></td>
               <td />
             </tr>

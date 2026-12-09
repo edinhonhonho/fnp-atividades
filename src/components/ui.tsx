@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { DAY, toISO, toT, todayT } from "../lib/dates";
 import { useWorkspace } from "../lib/store";
 import { PROJECT_COLORS, STATUSES, type Profile, type Status } from "../lib/types";
 
@@ -177,13 +178,73 @@ export function PersonMenu({ value, onPick }: { value: string | null; onPick: (i
   );
 }
 
+const fmtBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+/** Aceita 5/12, 05/12/26, 05/12/2026, 5-12-2026 ... e devolve 'YYYY-MM-DD' (ou null se inválida). */
+function parseBR(txt: string): string | null {
+  const m = txt.trim().match(/^(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2}|\d{4}))?$/);
+  if (!m) return null;
+  const d = +m[1]!, mo = +m[2]!;
+  let y = m[3] ? +m[3] : new Date().getFullYear();
+  if (m[3] && m[3].length === 2) y += 2000;
+  const t = Date.UTC(y, mo - 1, d);
+  const c = new Date(t);
+  return c.getUTCFullYear() === y && c.getUTCMonth() === mo - 1 && c.getUTCDate() === d ? toISO(t) : null;
+}
+
 export function DateMenu({ value, onPick }: { value: string | null; onPick: (d: string | null) => void }) {
+  const hoje = toISO(todayT());
+  const ini = new Date(toT(value) ?? todayT());
+  const [view, setView] = useState({ y: ini.getUTCFullYear(), m: ini.getUTCMonth() });
+  const [text, setText] = useState(fmtBR(value));
+  const [bad, setBad] = useState(false);
+  const go = (delta: number) => setView((v) => { const d = new Date(Date.UTC(v.y, v.m + delta, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; });
+  const first = Date.UTC(view.y, view.m, 1);
+  const start = first - new Date(first).getUTCDay() * DAY;
+  const cells = Array.from({ length: 42 }, (_, i) => start + i * DAY);
+  const mes = new Date(first).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
+  const title = `${mes[0]!.toUpperCase()}${mes.slice(1)} ${view.y}`;
+  const typing = (v: string) => {
+    setText(v);
+    setBad(false);
+    const iso = v.trim().length >= 8 ? parseBR(v) : null;
+    if (iso) { const d = new Date(toT(iso)!); setView({ y: d.getUTCFullYear(), m: d.getUTCMonth() }); }
+  };
   return (
-    <div style={{ padding: 4 }}>
-      <input type="date" className="q" style={{ height: 34 }} autoFocus defaultValue={value ?? ""} onChange={(e) => e.target.value && onPick(e.target.value)} />
-      <button className="opt muted" onClick={() => onPick(null)}>
-        <X size={15} /> Limpar data
-      </button>
+    <div className="datepick">
+      <input
+        className={`q${bad ? " bad" : ""}`}
+        autoFocus
+        inputMode="numeric"
+        placeholder="dd/mm/aaaa"
+        value={text}
+        onChange={(e) => typing(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          const iso = parseBR(text);
+          if (iso) onPick(iso); else if (!text.trim()) onPick(null); else setBad(true);
+        }}
+      />
+      <div className="dp-head">
+        <button onClick={() => go(-1)} aria-label="Mês anterior"><ChevronLeft size={16} /></button>
+        <b>{title}</b>
+        <button onClick={() => go(1)} aria-label="Próximo mês"><ChevronRight size={16} /></button>
+      </div>
+      <div className="dp-grid">
+        {["D", "S", "T", "Q", "Q", "S", "S"].map((w, i) => <span key={i} className="dp-w">{w}</span>)}
+        {cells.map((t) => {
+          const iso = toISO(t);
+          const out = new Date(t).getUTCMonth() !== view.m;
+          return (
+            <button key={t} className={`dp-d${out ? " out" : ""}${iso === hoje ? " today" : ""}${iso === value ? " sel" : ""}`} onClick={() => onPick(iso)}>
+              {new Date(t).getUTCDate()}
+            </button>
+          );
+        })}
+      </div>
+      <div className="dp-foot">
+        <button className="opt" onClick={() => onPick(hoje)}>Hoje</button>
+        <button className="opt muted" onClick={() => onPick(null)}><X size={15} /> Limpar</button>
+      </div>
     </div>
   );
 }

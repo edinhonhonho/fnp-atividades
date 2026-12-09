@@ -45,9 +45,9 @@ export function TaskPeek({ id, onClose }: { id: string; onClose: () => void }) {
             <Row icon={CircleDot} label="Status"><PropValue task={t} field="status" className="pv" /></Row>
             <Row icon={Tag} label="Projeto"><PropValue task={t} field="project_id" className="pv" /></Row>
             <Row icon={User} label="Responsável"><PropValue task={t} field="assignee_id" className="pv" /></Row>
+            <Row icon={Flag} label="Prazo"><PropValue task={t} field="due_date" className="pv" /></Row>
             <Row icon={Calendar} label="Início"><PropValue task={t} field="start_date" className="pv" /></Row>
             <Row icon={Calendar} label="Fim"><PropValue task={t} field="end_date" className="pv" /></Row>
-            <Row icon={Flag} label="Prazo"><PropValue task={t} field="due_date" className="pv" /></Row>
             <Row icon={Clock} label="Tempo gasto">
               <span className="pv hours"><HoursInput task={t} className="pv-in" /> <span className="muted">horas</span></span>
             </Row>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DEMO, supabase } from "./supabase";
 import type { Area, Profile, Project, Task } from "./types";
 import { demoData } from "./demo";
+import { toISO, todayT } from "./dates";
 
 type NewTask = Partial<Omit<Task, "id" | "created_at" | "updated_at">>;
 
@@ -41,6 +42,8 @@ const upsert = <T extends { id: string }>(list: T[], row: T) => {
 
 export function WorkspaceProvider({ area, me, toast, children }: { area: Area; me: Profile | null; toast: (m: string) => void; children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const tasksRef = useRef<Task[]>([]);
+  tasksRef.current = tasks;
   const [projects, setProjects] = useState<Project[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,6 +148,14 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
 
   const updateTask = useCallback(
     async (id: string, patch: Partial<Task>) => {
+      // Ao mudar o status, preenche com a data de hoje o que ainda estiver vazio.
+      const atual = tasksRef.current.find((x) => x.id === id);
+      if (atual && patch.status && patch.status !== atual.status) {
+        const hoje = toISO(todayT());
+        patch = { ...patch };
+        if ((patch.status === "doing" || patch.status === "done") && !atual.start_date && patch.start_date === undefined) patch.start_date = hoje;
+        if (patch.status === "done" && !atual.end_date && patch.end_date === undefined) patch.end_date = hoje;
+      }
       let prev: Task | undefined;
       setTasks((l) =>
         l.map((x) => {
