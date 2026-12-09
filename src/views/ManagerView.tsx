@@ -58,7 +58,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
 
   const [a, b] = range(period, from, to);
   const weeks = businessDays(a, b) / 5;
-  const canEditCap = me?.role === "gerente" || me?.role === "admin";
+  const canEditCap = !!me && me.role !== "membro";
 
   const data = useMemo(() => {
     const per = new Map<string, Map<string, number>>();

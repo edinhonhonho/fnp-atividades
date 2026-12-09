@@ -4,11 +4,12 @@ import type { Role } from "../lib/types";
 import { Avatar, displayName } from "./ui";
 import "./dialog.css";
 
-export const ROLE_LABEL: Record<Role, string> = { membro: "Membro da equipe", gerente: "Gerente", admin: "Coordenação" };
+export const ROLE_LABEL: Record<Role, string> = { membro: "Membro da equipe", gerente: "Gerente", coordenador: "Coordenador(a)", admin: "Administrador(a)" };
 const ROLE_HELP: Record<Role, string> = {
   membro: "Vê e edita apenas as atividades em que é responsável.",
   gerente: "Vê as atividades de toda a equipe, o responsável de cada uma e a Gestão.",
-  admin: "Igual ao gerente, e também define a função de cada pessoa.",
+  coordenador: "Mesma visão geral do gerente: atividades de todos, responsável e Gestão.",
+  admin: "Visão geral da equipe e, além disso, define a função de cada pessoa.",
 };
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -30,7 +31,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           {isAdmin ? (
             <>
               <div className="set-sec">Função de cada pessoa</div>
-              <p className="muted set-note">Gerentes e coordenação enxergam o responsável e as atividades de todos. Quem é “Membro” só enxerga o que é seu.</p>
+              <p className="muted set-note">Gerentes, coordenadores e administradores enxergam o responsável e as atividades de todos. Quem é “Membro” só enxerga o que é seu.</p>
               {team.map((p) => (
                 <div key={p.id} className="set-row">
                   <Avatar p={p} size={26} />
@@ -38,7 +39,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   <select value={p.role} onChange={async (e) => {
                     const role = e.target.value as Role;
                     if (p.id === me?.id) {
-                      if (role !== "admin" && !team.some((x) => x.id !== p.id && x.role === "admin") && !confirm("Você é o único com função de Coordenação. Se mudar a sua, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
+                      if (role !== "admin" && !team.some((x) => x.id !== p.id && x.role === "admin") && !confirm("Você é o único administrador. Se mudar a sua, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
                       if (role !== "admin" && !confirm(`Mudar a sua função para “${ROLE_LABEL[role]}”? Você perde o acesso a esta tela.`)) return;
                       await updateProfile(p.id, { role });
                       setTimeout(() => location.reload(), 600);
@@ -50,7 +51,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               ))}
             </>
           ) : (
-            <p className="muted set-note">A função de cada pessoa é definida pela coordenação. Se a sua precisa mudar, fale com ela.</p>
+            <p className="muted set-note">A função de cada pessoa é definida por quem administra o sistema. Se a sua precisa mudar, fale com essa pessoa.</p>
           )}
         </div>
       </div>

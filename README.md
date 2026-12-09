@@ -26,7 +26,7 @@ Sem `.env.local`, o app abre em **modo demonstração**, com dados fictícios e 
 ### 1. Supabase
 
 1. Crie um projeto em [supabase.com](https://supabase.com) (região São Paulo).
-2. Em **SQL Editor**, rode os arquivos de `supabase/migrations/` em ordem (0001 a 0006; o 0004 é opcional, só dados de exemplo). O 0005 cria as subatividades e o 0006 restringe a visibilidade (membros veem só o que é seu; gerentes e admin veem tudo). O 0001 Ele cria as tabelas, as regras de acesso (só e-mails `@fnp.org.br`), o tempo real e os projetos iniciais.
+2. Em **SQL Editor**, rode os arquivos de `supabase/migrations/` em ordem (0001 a 0007; o 0004 é opcional, só dados de exemplo). O 0005 cria as subatividades e o 0006 restringe a visibilidade (membros veem só o que é seu; gerentes, coordenadores e admin veem tudo; o 0007 cria a função coordenador). O 0001 Ele cria as tabelas, as regras de acesso (só e-mails `@fnp.org.br`), o tempo real e os projetos iniciais.
 3. Em **Settings → API**, copie a `Project URL` e a chave `anon public`.
 
 ### 2. Login com Google

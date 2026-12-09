@@ -1,6 +1,6 @@
 export type Area = "mobilidade" | "meio-ambiente";
 export type Status = "todo" | "doing" | "review" | "done";
-export type Role = "membro" | "gerente" | "admin";
+export type Role = "membro" | "gerente" | "coordenador" | "admin";
 
 export interface Profile {
   id: string;
