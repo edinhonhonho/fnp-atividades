@@ -67,12 +67,8 @@ button { cursor: pointer; }
 .crumbs .demo { margin-left: auto; font-size: 12px; background: #fff4d6; color: #7a5500; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
 .page { flex: 1; overflow: auto; min-height: 0; }
 
-/* capa com o pattern do MIV */
-.cover { height: 104px; background: linear-gradient(90deg, var(--navy), var(--blue)); position: relative; overflow: hidden; }
-.cover svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.page-head { padding: 0 64px; max-width: 100%; }
-.page-icon { width: 64px; height: 64px; border-radius: 16px; display: block; box-shadow: 0 6px 20px rgba(16, 55, 88, 0.18); margin-top: -32px; position: relative; }
-.page-title { font-family: var(--font-title); font-weight: 800; font-size: 34px; line-height: 1.15; color: var(--navy); margin: 12px 0 2px; letter-spacing: -0.3px; }
+.page-head { padding: 22px 64px 0; max-width: 100%; }
+.page-title { font-family: var(--font-title); font-weight: 800; font-size: 34px; line-height: 1.15; color: var(--navy); margin: 0 0 2px; letter-spacing: -0.3px; }
 .page-sub { color: var(--ink-2); margin: 0 0 18px; font-size: 14.5px; }
 
 /* ---------- abas de visão + toolbar (estilo database do Notion) ---------- */

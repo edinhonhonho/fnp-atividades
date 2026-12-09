@@ -7,7 +7,6 @@ import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
 import { Login } from "./components/Login";
-import { Pattern } from "./components/Pattern";
 import { TaskPeek } from "./components/TaskPeek";
 import { ProjectsDialog } from "./components/ProjectsDialog";
 import { Avatar, Popover, displayName, usePop } from "./components/ui";
@@ -217,9 +216,7 @@ function Shell({ view }: { view: ViewKey }) {
           {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
         </div>
         <div className="page">
-          <div className="cover"><Pattern opacity={0.3} scale={0.36} /></div>
           <div className="page-head">
-            <img className="page-icon" src="/marca/icone-atividades.svg" alt="" />
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
             <p className="page-sub">
               {isMgr ? "Onde cada pessoa da equipe está alocando seu tempo." : `${areaInfo.label} · atividades, prazos e horas da equipe.`}
