@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Calendar, CircleDot, Clock, Flag, Maximize2, Plus, Tag, Type, User } from "lucide-react";
+import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { STATUSES, type Task } from "../lib/types";
 import { fmtHours } from "../lib/dates";
-import { displayName } from "../components/ui";
+import { displayName, PersonLabel, Popover, ProjectTag, StatusPill, usePop } from "../components/ui";
 import { HoursInput, PropValue } from "../components/props";
 import "./table.css";
 
@@ -19,8 +19,20 @@ const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
   { k: "hours_spent", l: "Horas", icon: Clock, w: 90 },
 ];
 
+type GroupKey = "none" | "status" | "project_id" | "assignee_id";
+const GROUPS: { k: GroupKey; l: string }[] = [
+  { k: "none", l: "Sem agrupamento" },
+  { k: "status", l: "Status" },
+  { k: "project_id", l: "Projeto" },
+  { k: "assignee_id", l: "Responsável" },
+];
+
 export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { updateTask, createTask, profileById, projectById } = useWorkspace();
+  const { updateTask, createTask, profileById, projectById, projects, profiles } = useWorkspace();
+  const [groupBy, setGroupBy] = useState<GroupKey>(() => { try { const v = localStorage.getItem("f.group"); return v === "status" || v === "project_id" || v === "assignee_id" ? v : "none"; } catch { return "none"; } });
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const gpop = usePop();
+  const pickGroup = (g: GroupKey) => { setGroupBy(g); setCollapsed(new Set()); gpop.close(); try { localStorage.setItem("f.group", g); } catch { /* ignora */ } };
   const [sort, setSort] = useState<{ k: Key; d: 1 | -1 }>({ k: "due_date", d: 1 });
 
   const rows = useMemo(() => {
@@ -41,13 +53,81 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   }, [tasks, sort, profileById, projectById]);
 
   const total = rows.reduce((s, t) => s + (+t.hours_spent || 0), 0);
-  const add = async () => {
-    const t = await createTask({});
+  const add = async (prefill: Partial<Task> = {}) => {
+    const t = await createTask(prefill);
     if (t) setTimeout(() => document.querySelector<HTMLInputElement>(`[data-title="${t.id}"]`)?.focus(), 30);
   };
 
+  // grupos na ordem natural de cada propriedade; só aparecem os que têm atividades
+  const groups = useMemo(() => {
+    if (groupBy === "none") return [{ key: "all", value: null as string | null, rows }];
+    const val = (t: Task) => (groupBy === "status" ? t.status : groupBy === "project_id" ? t.project_id : t.assignee_id);
+    const order: (string | null)[] =
+      groupBy === "status" ? STATUSES.map((s) => s.key)
+      : groupBy === "project_id" ? [...projects].sort((a, b) => a.position - b.position).map((p) => p.id).concat([null as unknown as string])
+      : [...profiles].sort((a, b) => displayName(a).localeCompare(displayName(b), "pt-BR")).map((p) => p.id).concat([null as unknown as string]);
+    const by = new Map<string | null, Task[]>();
+    for (const t of rows) {
+      const k = (val(t) ?? null) as string | null;
+      by.set(k, [...(by.get(k) ?? []), t]);
+    }
+    const known = new Set(order);
+    const extra = [...by.keys()].filter((k) => !known.has(k));
+    return [...order, ...extra].filter((k) => by.has(k)).map((k) => ({ key: String(k), value: k, rows: by.get(k)! }));
+  }, [rows, groupBy, projects, profiles]);
+
+  const toggle = (key: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const prefillFor = (value: string | null): Partial<Task> =>
+    groupBy === "status" ? { status: (value ?? "todo") as Task["status"] } : groupBy === "project_id" ? { project_id: value } : groupBy === "assignee_id" ? { assignee_id: value } : {};
+  const groupLabel = (value: string | null) =>
+    groupBy === "status" ? <StatusPill s={value as Task["status"]} /> : groupBy === "project_id" ? <ProjectTag id={value} /> : <PersonLabel id={value} />;
+
+  const renderRow = (t: Task) => (
+    <tr key={t.id}>
+      <td className="c-title">
+        <input
+          data-title={t.id}
+          className="title-in"
+          defaultValue={t.title}
+          key={t.title}
+          placeholder="Sem título"
+          onBlur={(e) => e.target.value !== t.title && updateTask(t.id, { title: e.target.value })}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        />
+        <button className="open-btn" onClick={() => onOpen(t.id)} title="Abrir">
+          <Maximize2 size={13} /> Abrir
+        </button>
+      </td>
+      <td><PropValue task={t} field="status" /></td>
+      <td><PropValue task={t} field="project_id" /></td>
+      <td><PropValue task={t} field="assignee_id" /></td>
+      <td><PropValue task={t} field="due_date" /></td>
+      <td><PropValue task={t} field="start_date" /></td>
+      <td><PropValue task={t} field="end_date" /></td>
+      <td><HoursInput task={t} className="hours-in" /></td>
+      <td />
+    </tr>
+  );
+
+  const current = GROUPS.find((g) => g.k === groupBy)!;
   return (
     <div className="tbl-scroll">
+      <div className="tbl-bar">
+        <button className={`chip${groupBy !== "none" ? " on" : ""}`} onClick={(e) => gpop.open(e)}>
+          <Layers size={14} /> {groupBy === "none" ? "Agrupar" : `Agrupado por ${current.l.toLowerCase()}`} <ChevronDown size={13} />
+        </button>
+        {gpop.anchor && (
+          <Popover anchor={gpop.anchor} onClose={gpop.close} width={220}>
+            <div className="pop-label">Agrupar por</div>
+            {GROUPS.map((g) => (
+              <button key={g.k} className="opt" onClick={() => pickGroup(g.k)}>
+                {g.l}
+                {g.k === groupBy && <Check className="ck" />}
+              </button>
+            ))}
+          </Popover>
+        )}
+      </div>
       <table className="dbt">
         <colgroup>{COLS.map((c) => <col key={c.k} style={{ width: c.w }} />)}<col /></colgroup>
         <thead>
@@ -64,39 +144,45 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
             <th />
           </tr>
         </thead>
-        <tbody>
-          {rows.map((t) => (
-            <tr key={t.id}>
-              <td className="c-title">
-                <input
-                  data-title={t.id}
-                  className="title-in"
-                  defaultValue={t.title}
-                  key={t.title}
-                  placeholder="Sem título"
-                  onBlur={(e) => e.target.value !== t.title && updateTask(t.id, { title: e.target.value })}
-                  onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                />
-                <button className="open-btn" onClick={() => onOpen(t.id)} title="Abrir">
-                  <Maximize2 size={13} /> Abrir
-                </button>
+        {groupBy === "none" ? (
+          <tbody>
+            {rows.map(renderRow)}
+            <tr className="add-row">
+              <td colSpan={9}>
+                <button onClick={() => add()}><Plus size={15} /> Nova atividade</button>
               </td>
-              <td><PropValue task={t} field="status" /></td>
-              <td><PropValue task={t} field="project_id" /></td>
-              <td><PropValue task={t} field="assignee_id" /></td>
-              <td><PropValue task={t} field="due_date" /></td>
-              <td><PropValue task={t} field="start_date" /></td>
-              <td><PropValue task={t} field="end_date" /></td>
-              <td><HoursInput task={t} className="hours-in" /></td>
-              <td />
             </tr>
-          ))}
-          <tr className="add-row">
-            <td colSpan={9}>
-              <button onClick={add}><Plus size={15} /> Nova atividade</button>
-            </td>
-          </tr>
-        </tbody>
+          </tbody>
+        ) : (
+          groups.map((g) => {
+            const closed = collapsed.has(g.key);
+            const hrs = g.rows.reduce((s, t) => s + (+t.hours_spent || 0), 0);
+            return (
+              <tbody key={g.key} className="grp">
+                <tr className="grp-head">
+                  <td colSpan={9}>
+                    <div className="grp-in">
+                      <button className="grp-tg" onClick={() => toggle(g.key)} aria-label={closed ? "Expandir grupo" : "Recolher grupo"}>
+                        {closed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                      </button>
+                      {groupLabel(g.value)}
+                      <span className="muted">{g.rows.length}</span>
+                      <span className="muted grp-h">{fmtHours(hrs)}</span>
+                    </div>
+                  </td>
+                </tr>
+                {!closed && g.rows.map(renderRow)}
+                {!closed && (
+                  <tr className="add-row">
+                    <td colSpan={9}>
+                      <button onClick={() => add(prefillFor(g.value))}><Plus size={15} /> Nova atividade</button>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            );
+          })
+        )}
         <tfoot>
           <tr>
             <td className="muted">{rows.length} {rows.length === 1 ? "atividade" : "atividades"}</td>
