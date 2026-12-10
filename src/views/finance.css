@@ -412,3 +412,39 @@
 .fin .falert li .fa-d { color: var(--ink-2); font-weight: 600; }
 .fin .falert li.venc .fa-d { color: #c23b4e; }
 .fin .falert li .fa-t { font-weight: 500; }
+
+/* ================= ajustes: aviso amarelo, cabeçalhos sem cor, exportar, barras ================= */
+.fin .falert { background: #fff6dc; border-color: #ecc566; }
+.fin .falert-h { color: #7a4b00; }
+.fin .falert-h svg { color: #c98a00; }
+.fin .falert-a { color: #8a5300; font-weight: 600; }
+.fin .falert-a:hover { background: #ffeab8; }
+.fin .falert li { border-top-color: #f0d792; }
+.fin .falert li .fa-d { color: #8a5300; }
+.fin .falert li.venc .fa-d { color: #c23b4e; }
+
+.fin .dbt th { background: transparent; color: var(--ink); font-weight: 700; border-top: 1px solid var(--line); border-bottom: 1px solid #cfd8e3; }
+.fin .dbt th + th { border-left-color: var(--line); }
+.fin .dbt th:hover .th-in { background: var(--hover); }
+.fin .dbt th .th-in span { font-weight: 700; }
+.fin .dbt tfoot td { background: transparent; }
+
+.fin .ftabs .more.export { background: var(--navy); border: 1px solid var(--navy); border-style: solid; color: #fff; font-weight: 700; height: 34px; padding: 0 16px; box-shadow: 0 2px 8px rgba(16, 55, 88, 0.25); }
+.fin .ftabs .more.export:hover { background: #0c2c47; }
+.fin .ftabs .more.export svg { margin-right: 6px; }
+
+.fin .obs-in { padding: 0 8px; }
+.fin .obs-in::placeholder { color: #b3bac3; }
+
+/* barras de percentual */
+.fin .strip-bar { height: 16px; gap: 3px; background: transparent; border-radius: 0; overflow: visible; }
+.fin .strip-bar u { border-radius: 99px; border-left: 0 !important; }
+.fin .strip-pct b { font-size: 28px; }
+.fin .strip-pct small { font-weight: 600; }
+.fin .fbar { height: 10px; gap: 2px; background: #edf0f4; }
+.fin .fbar i { border-radius: 99px; }
+.fin .cat-tbl .uso em { font-size: 12.5px; font-weight: 700; width: 42px; }
+.fin .cat-tbl .uso .fbar { height: 10px; }
+.fin .fbar { gap: 0; overflow: hidden; }
+.fin .fbar i { border-radius: 0; }
+.fin .fbar i + i { border-left: 1.5px solid #fff; }

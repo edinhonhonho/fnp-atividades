@@ -52,7 +52,7 @@ const demoFinance = (projects: Project[], real = false) => {
       const id = real ? crypto.randomUUID() : `bl-${p.id}-${i}`;
       lines.push({ id, project_id: p.id, category: cat, amount: Math.round(total * share), position: i });
       ex.forEach(([desc, v, off, status], j) =>
-        expenses.push({ id: real ? crypto.randomUUID() : `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: MARCA_EXEMPLO, assignee_ids: [], urgency: real ? null : status === "realizado" ? null : off < 0 ? "urgente" : off < 15 ? "alta" : "media" }),
+        expenses.push({ id: real ? crypto.randomUUID() : `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: MARCA_EXEMPLO, assignee_ids: [], remarks: "", urgency: real ? null : status === "realizado" ? null : off < 0 ? "urgente" : off < 15 ? "alta" : "media" }),
       );
     });
   });
@@ -61,8 +61,8 @@ const demoFinance = (projects: Project[], real = false) => {
 
 /** Antes da migração 0010 as colunas novas não existem: só as envia quando têm valor. */
 const semVazios = (e: Expense) => {
-  const { assignee_ids, urgency, ...resto } = e;
-  return { ...resto, ...(assignee_ids.length ? { assignee_ids } : {}), ...(urgency ? { urgency } : {}) };
+  const { assignee_ids, urgency, remarks, ...resto } = e;
+  return { ...resto, ...(assignee_ids.length ? { assignee_ids } : {}), ...(urgency ? { urgency } : {}), ...(remarks ? { remarks } : {}) };
 };
 
 /** Orçamento por categoria e lançamentos (realizados e planejados) dos projetos da gerência. */
@@ -85,7 +85,7 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
       if (!vivo) return;
       if (l.error || e.error) fail("Não foi possível carregar as finanças. Rode a migração 0008_financas.sql no Supabase.");
       setLines(((l.data ?? []) as BudgetLine[]).map((x) => ({ ...x, amount: +x.amount })));
-      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null })));
+      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null, remarks: x.remarks ?? "" })));
       setLoading(false);
     });
     return () => { vivo = false; };
@@ -121,7 +121,7 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     setExpenses((l) => [...l, row]);
     if (DEMO) return row;
     const { error } = await supabase!.from("expenses").insert(semVazios(row));
-    if (error) { setExpenses((l) => l.filter((x) => x.id !== row.id)); fail("Não foi possível criar o lançamento. A migração 0010 foi executada?"); return null; }
+    if (error) { setExpenses((l) => l.filter((x) => x.id !== row.id)); fail("Não foi possível criar o lançamento. As migrações 0010 e 0011 foram executadas?"); return null; }
     return row;
   }, [fail]);
 

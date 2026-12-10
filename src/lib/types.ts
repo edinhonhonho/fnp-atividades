@@ -81,4 +81,5 @@ export interface Expense {
   notes: string;
   assignee_ids: string[];
   urgency: Urgency | null;
+  remarks: string;
 }

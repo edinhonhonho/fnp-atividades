@@ -41,7 +41,7 @@ function csv(linhas: (string | number)[][]) {
 interface Dados { projeto: Project; lines: BudgetLine[]; expenses: Expense[]; pessoas: Map<string, Profile>; }
 
 export function csvLancamentos(projetos: Project[], lines: BudgetLine[], expenses: Expense[], pessoas: Map<string, Profile>, nomeArquivo: string) {
-  const cab = ["Projeto", "Categoria", "Descrição", "Prazo", "Responsáveis", "Valor (R$)", "Situação", "Urgência"];
+  const cab = ["Projeto", "Categoria", "Descrição", "Prazo", "Responsáveis", "Valor (R$)", "Situação", "Urgência", "Observações"];
   const linhas: (string | number)[][] = [cab];
   for (const p of projetos) {
     for (const e of expenses.filter((x) => x.project_id === p.id)) {
@@ -54,6 +54,7 @@ export function csvLancamentos(projetos: Project[], lines: BudgetLine[], expense
         e.amount,
         nomeStatus(e.status),
         nomeUrg(e.urgency),
+        e.remarks,
       ]);
     }
   }
@@ -73,27 +74,45 @@ export function csvCategorias(projetos: Project[], lines: BudgetLine[], byLine: 
 
 const hex = (h: string): [number, number, number] => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 
-/** Relatório em PDF (paisagem): resumo, alertas de prazo, categorias e lançamentos. Visual limpo, em cartões e linhas finas. */
-export async function pdfRelatorio({ projeto, lines, expenses, pessoas }: Dados, byLine: Map<string, Soma>, area: string, hoje: string) {
+async function carregarFontes(doc: import("jspdf").jsPDF) {
+  try {
+    const base = async (url: string) => {
+      const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return btoa(bin);
+    };
+    const [xb, b] = await Promise.all([base("/fonts/Nunito-ExtraBold.ttf"), base("/fonts/Nunito-Bold.ttf")]);
+    doc.addFileToVFS("Nunito-ExtraBold.ttf", xb); doc.addFont("Nunito-ExtraBold.ttf", "Nunito", "extrabold", undefined, "Identity-H");
+    doc.addFileToVFS("Nunito-Bold.ttf", b); doc.addFont("Nunito-Bold.ttf", "Nunito", "bold", undefined, "Identity-H");
+    return true;
+  } catch { return false; }
+}
+
+/** Relatório em PDF (paisagem): só o resumo (KPIs e barra) e o orçamento por categoria. */
+export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: Map<string, Soma>, area: string, hoje: string) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const nunito = await carregarFontes(doc);
+  const titulo = (peso: "extrabold" | "bold") => (nunito ? doc.setFont("Nunito", peso) : doc.setFont("helvetica", "bold"));
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;
   const NAVY = hex("#103758"), VERM = hex("#c23b4e"), TXT = hex("#1f2a37"), CINZA = hex("#7b8794"), FUNDO = hex("#f3f5f8"), LINHA = hex("#e3e8ee");
   const tot = somaVazia();
   for (const e of expenses) tot[e.status] += e.amount;
   const budget = lines.reduce((a, l) => a + l.amount, 0);
   const pct = budget ? Math.round((soma(tot) / budget) * 100) : 0;
-  const ultimoY = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
-  const espacado = (t: string) => t.toUpperCase().split("").join(String.fromCharCode(8202));
+  const agora = new Date();
+  const dataLonga = agora.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  const hora = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
   // ---- cabeçalho
   doc.setFillColor(...NAVY); doc.rect(0, 0, W, 6, "F");
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...CINZA);
-  doc.text(espacado("Relatório financeiro"), M, 40);
-  doc.setFontSize(26); doc.setTextColor(...NAVY); doc.text(projeto.name, M, 68);
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
-  doc.text(`${area}`, W - M, 52, { align: "right" });
-  doc.text(`Gerado em ${bd(hoje)}`, W - M, 66, { align: "right" });
+  titulo("extrabold"); doc.setFontSize(30); doc.setTextColor(...NAVY); doc.text("Relatório Financeiro", M, 60);
+  titulo("bold"); doc.setFontSize(13); doc.setTextColor(...hex("#2563b0")); doc.text(projeto.name, M, 80);
+  const wNome = doc.getTextWidth(projeto.name);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...CINZA); doc.text(`  ·  ${area}`, M + wNome, 80);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...CINZA); doc.text("GERADO EM", W - M, 44, { align: "right" });
+  titulo("bold"); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(dataLonga, W - M, 60, { align: "right" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...CINZA); doc.text(`às ${hora}`, W - M, 74, { align: "right" });
 
   // ---- cartões de resumo
   const cards: { nome: string; v: number; c: string | null }[] = [
@@ -104,7 +123,7 @@ export async function pdfRelatorio({ projeto, lines, expenses, pessoas }: Dados,
     { nome: "Planejado", v: tot.planejado, c: "#eeaf19" },
     { nome: "Não executado", v: budget - soma(tot), c: "#aeb8c4" },
   ];
-  const gap = 8, cw = (W - 2 * M - gap * (cards.length - 1)) / cards.length, cy = 92, ch = 62;
+  const gap = 8, cw = (W - 2 * M - gap * (cards.length - 1)) / cards.length, cy = 104, ch = 64;
   cards.forEach((c, i) => {
     const x = M + i * (cw + gap);
     const escuro = c.c === null;
@@ -112,103 +131,56 @@ export async function pdfRelatorio({ projeto, lines, expenses, pessoas }: Dados,
     if (c.c) { doc.setFillColor(...hex(c.c)); doc.circle(x + 14, cy + 17, 3, "F"); }
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...(escuro ? [190, 205, 220] as [number, number, number] : CINZA));
     doc.text(c.nome, x + (c.c ? 22 : 12), cy + 20);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...(escuro ? [255, 255, 255] as [number, number, number] : c.v < 0 ? VERM : TXT));
-    doc.text(brl(c.v), x + 12, cy + 41);
+    titulo("bold"); doc.setFontSize(14); doc.setTextColor(...(escuro ? [255, 255, 255] as [number, number, number] : c.v < 0 ? VERM : TXT));
+    doc.text(brl(c.v), x + 12, cy + 42);
     doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...(escuro ? [190, 205, 220] as [number, number, number] : CINZA));
-    doc.text(escuro ? `${lines.length} ${lines.length === 1 ? "categoria" : "categorias"}` : budget ? `${Math.round((c.v / budget) * 100)}% do orçamento` : "", x + 12, cy + 53);
+    doc.text(escuro ? `${lines.length} ${lines.length === 1 ? "categoria" : "categorias"}` : budget ? `${Math.round((c.v / budget) * 100)}% do orçamento` : "", x + 12, cy + 55);
   });
 
   // ---- barra de uso
-  const by = cy + ch + 16, bw = W - 2 * M - 70, base = Math.max(budget, soma(tot), 1);
-  doc.setFillColor(...LINHA); doc.roundedRect(M, by, bw, 8, 4, 4, "F");
+  const by = cy + ch + 20, bh = 14, base = Math.max(budget, soma(tot), 1), bw = W - 2 * M;
+  doc.setFillColor(...LINHA); doc.roundedRect(M, by, bw, bh, bh / 2, bh / 2, "F");
   const seg: [string, number][] = [["#1c8846", tot.realizado], ["#2563b0", tot.enviado], ["#8a5cc2", tot.aguardando], ["#eeaf19", tot.planejado]];
+  const usados = seg.filter(([, v]) => v > 0);
   let x = M;
-  seg.forEach(([c, v], i) => { if (v <= 0) return; const w = Math.max((v / base) * bw - 1.5, 2); doc.setFillColor(...hex(c)); doc.roundedRect(x, by, w, 8, i === 0 ? 4 : 1, i === 0 ? 4 : 1, "F"); x += w + 1.5; });
-  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...(pct > 100 ? VERM : NAVY));
-  doc.text(`${pct}% comprometido`, W - M, by + 8, { align: "right" });
-
-  // ---- tabelas (tema limpo: títulos em caixa alta, linhas finas)
-  const tema = (colunas: Record<number, object> = {}, linhasDestaque?: (i: number) => boolean) => ({
-    theme: "plain" as const,
-    margin: { left: M, right: M, bottom: 34 },
-    styles: { fontSize: 8.5, cellPadding: { top: 6, bottom: 6, left: 6, right: 6 }, textColor: TXT, lineWidth: 0 },
-    headStyles: { fontSize: 7, fontStyle: "bold" as const, textColor: CINZA, cellPadding: { top: 4, bottom: 6, left: 6, right: 6 } },
-    footStyles: { fontStyle: "bold" as const, textColor: NAVY, fillColor: FUNDO },
-    columnStyles: colunas,
-    didDrawCell: (d: { section: string; cell: { x: number; y: number; width: number; height: number }; row: { index: number } }) => {
-      if (d.section === "foot") return;
-      doc.setDrawColor(...(d.section === "head" ? hex("#c9d2dd") : LINHA)); doc.setLineWidth(d.section === "head" ? 0.8 : 0.5);
-      doc.line(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height);
-      void linhasDestaque;
-    },
+  usados.forEach(([c, v], i) => {
+    const w = Math.max((v / base) * bw - (i < usados.length - 1 ? 2 : 0), 3);
+    doc.setFillColor(...hex(c));
+    if (i === 0) { doc.roundedRect(x, by, w, bh, bh / 2, bh / 2, "F"); doc.rect(x + w / 2, by, w / 2, bh, "F"); }
+    else if (i === usados.length - 1 && soma(tot) >= base) { doc.roundedRect(x, by, w, bh, bh / 2, bh / 2, "F"); doc.rect(x, by, w / 2, bh, "F"); }
+    else doc.rect(x, by, w, bh, "F");
+    x += w + 2;
   });
-  const titulo = (t: string, y: number, extra = "") => {
-    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(t, M, y);
-    const w = doc.getTextWidth(t);
-    if (extra) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...CINZA); doc.text(extra, M + w + 10, y); }
-  };
-  const caixa = (arr: string[]) => arr.map((h) => h.toUpperCase());
-  const dot = (d: { cell: { x: number; y: number; height: number } }, c: string) => { doc.setFillColor(...hex(c)); doc.circle(d.cell.x + 9, d.cell.y + d.cell.height / 2, 2.6, "F"); };
+  titulo("bold"); doc.setFontSize(11); doc.setTextColor(...(pct > 100 ? VERM : NAVY));
+  doc.text(`${pct}% do orçamento comprometido`, M, by + bh + 18);
 
-  let y = by + 40;
-
-  // prazos
-  const criticos = expenses.filter((e) => prazoCritico(e, hoje)).sort((a, b) => (a.date! < b.date! ? -1 : 1));
-  if (criticos.length) {
-    titulo("Atenção aos prazos", y, `${criticos.length} ${criticos.length === 1 ? "lançamento" : "lançamentos"} até ${JANELA_PRAZO} dias ou vencidos`);
-    autoTable(doc, {
-      ...tema({ 4: { halign: "right" } }), startY: y + 8,
-      head: [caixa(["Prazo", "Descrição", "Categoria", "Situação", "Valor"])],
-      body: criticos.map((e) => [`${bd(e.date)}  ·  ${textoPrazo(diasAte(e.date!, hoje))}`, e.description || "(sem descrição)", lines.find((l) => l.id === e.line_id)?.category ?? "", nomeStatus(e.status), brl(e.amount)]),
-      didParseCell: (d) => { if (d.section === "body" && d.column.index === 0) { d.cell.styles.textColor = diasAte(criticos[d.row.index]!.date!, hoje) < 0 ? VERM : hex("#b4670a"); d.cell.styles.fontStyle = "bold"; } },
-    });
-    y = ultimoY() + 28;
-  }
-
-  // categorias
-  if (y > H - 190) { doc.addPage(); y = 50; }
-  titulo("Orçamento por categoria", y);
+  // ---- orçamento por categoria
+  let y = by + bh + 52;
+  titulo("bold"); doc.setFontSize(14); doc.setTextColor(...NAVY); doc.text("Orçamento por categoria", M, y);
   const linhasCat = lines.map((l) => { const k = byLine.get(l.id) ?? somaVazia(); return { l, k, over: soma(k) > l.amount }; });
+  const hair = (d: { section: string; cell: { x: number; y: number; width: number; height: number } }) => {
+    if (d.section === "foot") return;
+    doc.setDrawColor(...(d.section === "head" ? hex("#c9d2dd") : LINHA)); doc.setLineWidth(d.section === "head" ? 0.8 : 0.5);
+    doc.line(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height);
+  };
   autoTable(doc, {
-    ...tema(Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i, { halign: "right" as const }]))), startY: y + 8,
-    head: [caixa(["Categoria", "Orçado", "Realizado", "Enviado", "Aguardando", "Planejado", "A pagar", "Saldo", "Uso"])],
-    body: linhasCat.map(({ l, k }) => [l.category, brl(l.amount), brl(k.realizado), brl(k.enviado), brl(k.aguardando), brl(k.planejado), brl(aPagar(k)), brl(l.amount - soma(k)), l.amount ? `${Math.round((soma(k) / l.amount) * 100)}%` : "—"]),
-    foot: [["Total", brl(budget), brl(tot.realizado), brl(tot.enviado), brl(tot.aguardando), brl(tot.planejado), brl(aPagar(tot)), brl(budget - soma(tot)), budget ? `${pct}%` : "—"]],
+    theme: "plain", margin: { left: M, right: M, bottom: 34 }, startY: y + 10,
+    styles: { fontSize: 9.5, cellPadding: { top: 8, bottom: 8, left: 8, right: 8 }, textColor: TXT, lineWidth: 0 },
+    headStyles: { fontSize: 7.5, fontStyle: "bold", textColor: CINZA, cellPadding: { top: 5, bottom: 7, left: 8, right: 8 } },
+    footStyles: { fontStyle: "bold", textColor: NAVY, fillColor: FUNDO },
+    columnStyles: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, { halign: "right" as const }])),
+    head: [["CATEGORIA", "ORÇADO", "REALIZADO", "PLANEJADO", "A PAGAR", "SALDO", "USO"]],
+    body: linhasCat.map(({ l, k }) => [l.category, brl(l.amount), brl(k.realizado), brl(k.planejado), brl(aPagar(k)), brl(l.amount - soma(k)), l.amount ? `${Math.round((soma(k) / l.amount) * 100)}%` : "—"]),
+    foot: [["Total", brl(budget), brl(tot.realizado), brl(tot.planejado), brl(aPagar(tot)), brl(budget - soma(tot)), budget ? `${pct}%` : "—"]],
     didParseCell: (d) => {
       if (d.section === "body") {
         const r = linhasCat[d.row.index]!;
-        if (d.column.index === 0) d.cell.styles.fontStyle = "bold";
-        if (d.column.index === 7) d.cell.styles.fontStyle = "bold";
+        if (d.column.index === 0 || d.column.index === 5) d.cell.styles.fontStyle = "bold";
         if (r.over) d.cell.styles.textColor = VERM;
       }
       if (d.section === "foot" && d.column.index > 0) d.cell.styles.halign = "right";
     },
-  });
-  y = ultimoY() + 28;
-
-  // lançamentos
-  if (y > H - 150) { doc.addPage(); y = 50; }
-  const ord = [...expenses].sort((a, b) => ((a.date ?? "9999") < (b.date ?? "9999") ? -1 : 1));
-  titulo("Lançamentos", y, `${ord.length} ${ord.length === 1 ? "registro" : "registros"}`);
-  autoTable(doc, {
-    ...tema({ 4: { halign: "right" }, 5: { cellPadding: { top: 6, bottom: 6, left: 16, right: 6 } } }), startY: y + 8,
-    head: [caixa(["Prazo", "Descrição", "Categoria", "Responsáveis", "Valor", "Situação", "Urgência"])],
-    body: ord.map((e) => [bd(e.date), e.description || "(sem descrição)", lines.find((l) => l.id === e.line_id)?.category ?? "", e.assignee_ids.map((id) => nomePessoa(pessoas.get(id))).filter(Boolean).join(", "), brl(e.amount), nomeStatus(e.status), nomeUrg(e.urgency)]),
-    foot: [["", "", "", "Soma", brl(ord.reduce((a, e) => a + e.amount, 0)), "", ""]],
-    didParseCell: (d) => {
-      if (d.section === "foot" && d.column.index === 4) d.cell.styles.halign = "right";
-      if (d.section !== "body") return;
-      const e = ord[d.row.index]!;
-      if (d.column.index === 0 && prazoCritico(e, hoje)) { d.cell.styles.textColor = diasAte(e.date!, hoje) < 0 ? VERM : hex("#b4670a"); d.cell.styles.fontStyle = "bold"; }
-      if (d.column.index === 1) d.cell.styles.fontStyle = "bold";
-      if (d.column.index === 6 && e.urgency) { d.cell.styles.textColor = hex(URGENCIAS.find((u) => u.key === e.urgency)!.color); d.cell.styles.fontStyle = "bold"; }
-    },
-    didDrawCell: (d) => {
-      if (d.section === "foot") return;
-      doc.setDrawColor(...(d.section === "head" ? hex("#c9d2dd") : LINHA)); doc.setLineWidth(d.section === "head" ? 0.8 : 0.5);
-      doc.line(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height);
-      if (d.section === "body" && d.column.index === 5) dot(d, STATUS_FIN.find((s) => s.label === nomeStatus(ord[d.row.index]!.status))!.color);
-    },
+    didDrawCell: hair,
   });
 
   // ---- rodapé
@@ -216,8 +188,8 @@ export async function pdfRelatorio({ projeto, lines, expenses, pessoas }: Dados,
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...CINZA);
     doc.setDrawColor(...LINHA); doc.setLineWidth(0.5); doc.line(M, H - 28, W - M, H - 28);
-    doc.text(`${projeto.name}  ·  ${area}`, M, H - 14);
-    doc.text(`Página ${i} de ${n}`, W - M, H - 14, { align: "right" });
+    doc.text(`${projeto.name}  ·  ${area}  ·  gerado em ${dataLonga}, às ${hora}`, M, H - 14);
+    if (n > 1) doc.text(`Página ${i} de ${n}`, W - M, H - 14, { align: "right" });
   }
   doc.save(`relatorio-financeiro-${slug(projeto.name)}-${hoje}.pdf`);
 }

@@ -37,8 +37,8 @@ function ordenar<T>(rows: T[], get: (r: T) => string | number, dir: Dir, ativo =
 }
 const Cols = ({ cw, keys }: { cw: ColWidths; keys: string[] }) => <colgroup>{keys.map((k) => <col key={k} style={{ width: cw.w[k] }} />)}</colgroup>;
 const larguras = (keys: string[], ws: number[]) => Object.fromEntries(keys.map((k, i) => [k, ws[i]!]));
-const K_LAN = ["date", "description", "cat", "who", "amount", "status", "urg", "x"];
-const D_LAN = larguras(K_LAN, [100, 210, 160, 140, 125, 175, 105, 40]);
+const K_LAN = ["date", "description", "cat", "who", "amount", "status", "urg", "obs", "x"];
+const D_LAN = larguras(K_LAN, [100, 200, 150, 130, 120, 170, 100, 200, 40]);
 
 // ------------------------------------------------------------------ componentes
 function Money({ value, onCommit, className = "money-in" }: { value: number; onCommit: (n: number) => void; className?: string }) {
@@ -271,7 +271,7 @@ function CatPicker({ linhas, cor, value, onPick, onCreate, trigger }: { linhas: 
 }
 
 type Agrupar = "none" | "cat" | "status";
-type LK = "date" | "description" | "cat" | "who" | "amount" | "status" | "urg";
+type LK = "date" | "description" | "cat" | "who" | "amount" | "status" | "urg" | "obs";
 
 function LTh({ label, k, icon, st, cw, right }: { label: string; k: LK; icon: React.ReactNode; st: ReturnType<typeof useSort<LK>>; cw: ColWidths; right?: boolean }) {
   const on = st.s.k === k;
@@ -339,7 +339,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const quem = (e: Expense) => e.assignee_ids.map((id) => displayName(profileById.get(id))).join(", ");
   const ordenados = ordenar(
     F.expenses.filter((e) => e.project_id === projeto.id && (filtroStatus === "todos" || e.status === filtroStatus) && (!filtroCat || e.line_id === filtroCat) && (!soPrazo || prazoCritico(e, hoje))),
-    (e) => (sL.s.k === "date" ? e.date ?? "9999" : sL.s.k === "description" ? e.description : sL.s.k === "cat" ? catNome(e.line_id) : sL.s.k === "who" ? quem(e) || "\uffff" : sL.s.k === "amount" ? e.amount : sL.s.k === "urg" ? urgRank(e.urgency) : ORDEM(e.status)),
+    (e) => (sL.s.k === "date" ? e.date ?? "9999" : sL.s.k === "description" ? e.description : sL.s.k === "cat" ? catNome(e.line_id) : sL.s.k === "who" ? quem(e) || "\uffff" : sL.s.k === "amount" ? e.amount : sL.s.k === "urg" ? urgRank(e.urgency) : sL.s.k === "obs" ? e.remarks : ORDEM(e.status)),
     sL.s.dir,
     sL.s.k !== null,
   );
@@ -350,7 +350,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const novoLanc = async (over: Partial<Expense> = {}) => {
     const l = linhas.find((x) => x.id === (over.line_id ?? filtroCat)) ?? linhas[0];
     if (!l) { toast("Crie primeiro uma categoria de orçamento."); return; }
-    const r = await F.addExpense({ project_id: projeto.id, line_id: l.id, description: "", amount: 0, date: hoje, status: "planejado", assignee_ids: [], urgency: null, ...over });
+    const r = await F.addExpense({ project_id: projeto.id, line_id: l.id, description: "", amount: 0, date: hoje, status: "planejado", assignee_ids: [], urgency: null, remarks: "", ...over });
     if (r) setNovos((c) => new Set(c).add(r.id));
   };
   const setAgr = (v: Agrupar) => { setAgrupar(v); try { localStorage.setItem("f.fgroup", v); } catch { /* ignora */ } };
@@ -407,6 +407,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
                 <LTh label="Valor" k="amount" icon={<Banknote size={13} />} st={sL} cw={cwL} right />
                 <LTh label="Situação" k="status" icon={<CircleDot size={13} />} st={sL} cw={cwL} />
                 <LTh label="Urgência" k="urg" icon={<Flag size={13} />} st={sL} cw={cwL} />
+                <LTh label="Observações" k="obs" icon={<FileText size={13} />} st={sL} cw={cwL} />
                 <th />
               </tr>
             </thead>
@@ -453,7 +454,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
                 <td colSpan={3} className="muted">{lancs.length} {lancs.length === 1 ? "lançamento" : "lançamentos"}</td>
                 <td className="muted" style={{ textAlign: "right" }}>Soma</td>
                 <td className="sum">{brl(total)}</td>
-                <td colSpan={3} />
+                <td colSpan={4} />
               </tr>
             </tfoot>
           </table>
@@ -536,7 +537,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
         ))}
         <button className="more" onClick={onManageProjects}><Plus size={13} /> Projetos</button>
         <span className="grow" />
-        <button className="more" onClick={expPop.open}><Download size={13} /> Exportar</button>
+        <button className="more export" onClick={expPop.open}><Download size={13} /> Exportar</button>
         {expPop.anchor && (
           <Popover anchor={expPop.anchor} onClose={expPop.close} width={260}>
             <div className="sit-menu">
@@ -620,6 +621,7 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
       <td className="r"><Money className="money-in" value={e.amount} onCommit={(n) => onChange({ amount: n })} /></td>
       <td><SitPicker value={e.status} onPick={(st) => onChange({ status: st })} /></td>
       <td><UrgPicker value={e.urgency} onPick={(u) => onChange({ urgency: u })} /></td>
+      <td><input className="desc-in obs-in" defaultValue={e.remarks} key={e.remarks} placeholder="Observações" onBlur={(ev) => ev.target.value !== e.remarks && onChange({ remarks: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
       <td className="c-del"><button className="row-del" title="Excluir lançamento" onClick={onDelete}><Trash2 size={14} /></button></td>
     </tr>
   );
