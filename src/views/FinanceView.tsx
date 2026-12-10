@@ -14,7 +14,6 @@ const COR = Object.fromEntries(STATUS_FIN.map((s) => [s.key, s.color])) as Recor
 const ROT = Object.fromEntries(STATUS_FIN.map((s) => [s.key, s.label])) as Record<ExpenseStatus, string>;
 const ORDEM = (s: ExpenseStatus) => STATUS_FIN.findIndex((x) => x.key === s);
 const soma = (s: Soma) => s.planejado + s.enviado + s.atrasado + s.realizado;
-const CURTO: Record<ExpenseStatus, string> = { planejado: "Planejado", enviado: "Enviado", atrasado: "Atrasado", realizado: "Realizado" };
 const CAT_COLORS = ["#2563b0", "#e0a213", "#1c8846", "#8a5cc2", "#d1495b", "#0f9fb0", "#a8702a", "#5b6b7f"];
 
 // ------------------------------------------------------------------ ordenação
@@ -99,7 +98,7 @@ function Waffle({ budget, s }: { budget: number; s: Soma }) {
       </div>
       <div className="w-foot">
         <span className="w-big" style={{ color: excedeu ? "#c23b4e" : "#103758" }}>{budget ? `${pct}%` : "—"}</span>
-        <span className="w-sub">do orçamento comprometido<br />(realizado + a pagar)</span>
+        <span className="w-sub">do orçamento comprometido</span>
       </div>
       <p className="w-note">Cada quadrado = {excedeu ? "1% do total gasto." : "1% do orçamento."}{excedeu && <b> Excedeu em {brl(total - budget)}.</b>}</p>
     </>
@@ -395,11 +394,7 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
                   <div className="cat-orc"><small>Orçado</small><Money value={l.amount} onCommit={(n) => void F.updateLine(l.id, { amount: n })} /></div>
                 </div>
                 <div className="cat-bar"><Bar budget={l.amount} s={k} /><em className={usado > l.amount ? "neg" : ""}>{pct}%</em></div>
-                <div className="cat-rows">
-                  {STATUS_FIN.map((x) => (
-                    <div key={x.key} className={k[x.key] ? "" : "z"}><i style={{ background: x.color }} />{CURTO[x.key]}<b>{brl(k[x.key])}</b></div>
-                  ))}
-                </div>
+                <div className="cat-sub"><span>Real. <b>{brl(k.realizado)}</b></span><span>A pagar <b>{brl(aPagar(k))}</b></span></div>
                 {filtroCat === l.id && <span className="cat-hint">Filtrando lançamentos</span>}
               </div>
             );
