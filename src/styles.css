@@ -153,3 +153,9 @@ button { cursor: pointer; }
 .ex-btn:hover { background: var(--hover); color: var(--ink); }
 
 .kbd { font: 600 11px var(--font-ui, inherit); color: var(--ink-3); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; background: #fafbfc; cursor: pointer; white-space: nowrap; }
+
+/* alça de redimensionar colunas */
+.rz { position: absolute; right: -4px; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 3; }
+.rz::after { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: transparent; }
+th:hover > .rz::after, .rz:active::after { background: #b8c4d4; }
+.rz:hover::after { background: var(--blue-600, #1e4784); }

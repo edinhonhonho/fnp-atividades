@@ -1,6 +1,6 @@
 .tbl-scroll { overflow-x: auto; margin: 0 -8px; padding: 0 8px; }
 .dbt { border-collapse: collapse; table-layout: fixed; min-width: 1270px; width: 100%; }
-.dbt th { height: 34px; text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; cursor: pointer; user-select: none; white-space: nowrap; }
+.dbt th { height: 34px; text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; cursor: pointer; user-select: none; white-space: nowrap; position: relative; }
 .dbt th + th, .dbt td + td { border-left: 1px solid var(--line); }
 .th-in { display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 34px; }
 .dbt th:hover .th-in { background: var(--hover); }

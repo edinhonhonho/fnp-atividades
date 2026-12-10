@@ -4,6 +4,7 @@ import { useWorkspace } from "../lib/store";
 import { STATUSES, type Task } from "../lib/types";
 import { fmtHours } from "../lib/dates";
 import { flatten, leavesUnder, rootsOf } from "../lib/tree";
+import { ColResize, useColWidths } from "../components/colresize";
 import { displayName, PersonLabel, Popover, ProjectTag, StatusPill, usePop } from "../components/ui";
 import { HoursInput, PropValue } from "../components/props";
 import "./table.css";
@@ -32,6 +33,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   const { updateTask, createTask, profileById, projectById, projects, profiles, childrenOf, seeAll } = useWorkspace();
   const cols = useMemo(() => (seeAll ? COLS : COLS.filter((c) => c.k !== "assignee_id")), [seeAll]);
   const span = cols.length + 1;
+  const cw = useColWidths("f.cw.tabela", useMemo(() => Object.fromEntries(COLS.map((c) => [c.k, c.w])), []));
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
   const toggleFold = (id: string) => setFolded((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -155,7 +157,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         )}
       </div>
       <table className="dbt">
-        <colgroup>{cols.map((c) => <col key={c.k} style={{ width: c.w }} />)}<col /></colgroup>
+        <colgroup>{cols.map((c) => <col key={c.k} style={{ width: cw.w[c.k] ?? c.w }} />)}<col /></colgroup>
         <thead>
           <tr>
             {cols.map((c) => (
@@ -165,6 +167,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
                   {c.l}
                   {sort.k === c.k && (sort.d === 1 ? <ArrowUp size={13} className="srt" /> : <ArrowDown size={13} className="srt" />)}
                 </span>
+                <ColResize k={c.k} cw={cw} />
               </th>
             ))}
             <th />

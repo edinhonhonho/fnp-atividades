@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, User, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, PieChart, Settings, Table2, Wallet, TrafficCone, User, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
@@ -25,7 +25,7 @@ const VIEWS = [
   { key: "linha-do-tempo", label: "Linha do tempo", icon: GanttChartSquare },
   { key: "gestao", label: "Gestão", icon: BarChart3 },
 ] as const;
-type ViewKey = (typeof VIEWS)[number]["key"] | "financas";
+type ViewKey = (typeof VIEWS)[number]["key"] | "financas" | "financas-projetos";
 
 // ============================================================ auth
 export default function App() {
@@ -93,7 +93,7 @@ export default function App() {
 
 function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => void }) {
   const { area, view } = useParams();
-  if (!AREAS.some((a) => a.key === area) || !(VIEWS.some((v) => v.key === view) || view === "financas")) return <Navigate to="/mobilidade/tabela" replace />;
+  if (!AREAS.some((a) => a.key === area) || !(VIEWS.some((v) => v.key === view) || view === "financas" || view === "financas-projetos")) return <Navigate to="/mobilidade/tabela" replace />;
   return (
     <WorkspaceProvider area={area as Area} me={me} toast={toast}>
       <Shell view={view as ViewKey} toast={toast} />
@@ -128,8 +128,8 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   useEffect(() => { setProject(null); setOpen(null); }, [area]);
 
   const areaInfo = AREAS.find((a) => a.key === area)!;
-  const isFin = view === "financas";
-  const v = VIEWS.find((x) => x.key === view) ?? { key: "financas", label: "Finanças" };
+  const isFin = view === "financas" || view === "financas-projetos";
+  const v = VIEWS.find((x) => x.key === view) ?? { key: "financas", label: view === "financas" ? "Finanças · Visão macro" : "Finanças · Projetos" };
   const isMgr = view === "gestao";
 
   const visible = useMemo(() => {
@@ -187,9 +187,13 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           {seeAll && (
             <>
               <div className="side-label">Finanças</div>
-              <NavLink to={`/${area}/financas`} className={`nav${isFin ? " on" : ""}`}>
+              <NavLink to={`/${area}/financas`} className={`nav${view === "financas" ? " on" : ""}`}>
+                <PieChart />
+                Visão macro
+              </NavLink>
+              <NavLink to={`/${area}/financas-projetos`} className={`nav${view === "financas-projetos" ? " on" : ""}`}>
                 <Wallet />
-                Orçamento por projeto
+                Projetos
               </NavLink>
             </>
           )}
@@ -220,7 +224,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           <div className="page-head">
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
             <p className="page-sub">
-              {isFin ? "Orçamento de cada projeto: quanto já foi gasto e quanto está planejado, por categoria." : isMgr ? (seeAll ? "Onde cada pessoa da equipe está alocando seu tempo." : "Como você está alocando o seu tempo.") : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
+              {isFin ? "Orçamento dos projetos: quanto já foi gasto e quanto está planejado, por categoria." : isMgr ? (seeAll ? "Onde cada pessoa da equipe está alocando seu tempo." : "Como você está alocando o seu tempo.") : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
             </p>
           </div>
 
@@ -260,7 +264,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             {loading ? (
               <div className="skeleton">{Array.from({ length: 6 }, (_, i) => <div key={i} />)}</div>
             ) : isFin ? (
-              seeAll ? <FinanceView onManageProjects={() => setShowProjects(true)} toast={toast} /> : <Navigate to={`/${area}/tabela`} replace />
+              seeAll ? <FinanceView mode={view === "financas" ? "macro" : "projetos"} onManageProjects={() => setShowProjects(true)} toast={toast} /> : <Navigate to={`/${area}/tabela`} replace />
             ) : view === "tabela" ? (
               <TableView tasks={visible} onOpen={setOpen} />
             ) : view === "quadro" ? (
