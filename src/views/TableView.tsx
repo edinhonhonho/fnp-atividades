@@ -5,7 +5,7 @@ import { STATUSES, type Task } from "../lib/types";
 import { fmtHours } from "../lib/dates";
 import { flatten, leavesUnder, rootsOf } from "../lib/tree";
 import { ColResize, useColWidths } from "../components/colresize";
-import { displayName, PersonLabel, Popover, ProjectTag, StatusPill, usePop } from "../components/ui";
+import { displayName, PersonLabel, Popover, ProjectTag, StatusPill, usePop, whoColWidth } from "../components/ui";
 import { HoursInput, PropValue } from "../components/props";
 import "./table.css";
 
@@ -33,6 +33,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   const { updateTask, createTask, profileById, projectById, projects, profiles, childrenOf, seeAll } = useWorkspace();
   const cols = useMemo(() => (seeAll ? COLS : COLS.filter((c) => c.k !== "assignee_id")), [seeAll]);
   const span = cols.length + 1;
+  const whoW = whoColWidth(Math.max(0, ...tasks.map((t) => t.assignee_ids.length)));
   const cw = useColWidths("f.cw.tabela2", useMemo(() => Object.fromEntries(COLS.map((c) => [c.k, c.w])), []));
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
@@ -157,7 +158,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         )}
       </div>
       <table className={`dbt${seeAll ? " who-first" : ""}`}>
-        <colgroup>{cols.map((c) => <col key={c.k} style={{ width: cw.w[c.k] ?? c.w }} />)}<col /></colgroup>
+        <colgroup>{cols.map((c) => <col key={c.k} style={{ width: c.k === "assignee_id" ? whoW : cw.w[c.k] ?? c.w }} />)}<col /></colgroup>
         <thead>
           <tr>
             {cols.map((c) => (

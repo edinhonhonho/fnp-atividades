@@ -39,6 +39,12 @@ export function PersonLabel({ id, size = 22, short }: { id: string | null; size?
   );
 }
 
+/** Largura da coluna Responsável para o maior número de pessoas (fotos sobrepostas, até 4 + "+n"). */
+export const whoColWidth = (maxPessoas: number) => {
+  const n = Math.min(Math.max(maxPessoas, 1), 5);
+  return 36 + 28 + (n - 1) * 21;
+};
+
 /** Fotos dos responsáveis, sobrepostas (sem nomes). */
 export function PeopleStack({ ids, size = 24, max = 4 }: { ids: string[]; size?: number; max?: number }) {
   const { profileById } = useWorkspace();

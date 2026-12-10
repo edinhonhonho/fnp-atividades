@@ -51,3 +51,5 @@
 
 /* coluna Responsável sem linha divisória à direita */
 .dbt.who-first th:nth-child(2), .dbt.who-first td:nth-child(2) { border-left: 0; }
+.dbt.who-first td:first-child { border-bottom: 0; border-right: 0; }
+.dbt.who-first tr.add-row td:first-child, .dbt.who-first tr.grp-head td:first-child, .dbt.who-first tfoot td:first-child { border-bottom: 0; }

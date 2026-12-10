@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Download, FileText, Flag, Layers, Plus, Tag, Trash2, Type, Users } from "lucide-react";
 import { ColResize, useColWidths, type ColWidths } from "../components/colresize";
-import { Avatar, DateMenu, Popover, displayName, usePop } from "../components/ui";
+import { Avatar, DateMenu, Popover, displayName, usePop, whoColWidth } from "../components/ui";
 import { useWorkspace } from "../lib/store";
 import { STATUS_FIN, URGENCIAS, aPagar, brl, parseMoney, somaVazia, useFinance, type Soma } from "../lib/finance";
 import { fmtShort, toISO, todayT } from "../lib/dates";
@@ -372,6 +372,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
         ? STATUS_FIN.map((x) => ({ key: x.key, label: <SitPill s={x.key} />, rows: lancs.filter((e) => e.status === x.key), prefill: { status: x.key } as Partial<Expense> })).filter((g) => g.rows.length)
         : [];
   const nCols = K_LAN.length;
+  const whoW = whoColWidth(Math.max(0, ...lancs.map((e) => e.assignee_ids.length)));
   const total = lancs.reduce((a, e) => a + e.amount, 0);
   const linhaLanc = (e: Expense) => (
     <Lanc key={e.id} e={e} hoje={hoje} cats={linhas} cor={corCat} onCreate={novaCategoria} onChange={(p) => void F.updateExpense(e.id, p)} onDelete={() => void F.deleteExpense(e.id)} />
@@ -407,8 +408,8 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   );
   const lancTabela = (
         <div className="ftbl-wrap">
-          <table className="dbt lan who-first" style={{ minWidth: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
-            <Cols cw={cwL} keys={K_LAN} />
+          <table className="dbt lan who-first" style={{ minWidth: K_LAN.reduce((a, k) => a + (k === "who" ? whoW : cwL.w[k] ?? 0), 0) }}>
+            <Cols cw={{ ...cwL, w: { ...cwL.w, who: whoW } }} keys={K_LAN} />
             <thead>
               <tr>
                 <LTh label="Responsável" k="who" icon={<Users size={13} />} st={sL} cw={cwL} iconOnly />
