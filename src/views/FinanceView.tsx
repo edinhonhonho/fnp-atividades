@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Download, FileText, Flag, Layers, Plus, Tag, Trash2, Type, Users } from "lucide-react";
 import { ColResize, useColWidths, type ColWidths } from "../components/colresize";
-import { Avatar, DateMenu, Popover, displayName, firstName, usePop } from "../components/ui";
+import { Avatar, DateMenu, Popover, displayName, usePop } from "../components/ui";
 import { useWorkspace } from "../lib/store";
 import { STATUS_FIN, URGENCIAS, aPagar, brl, parseMoney, somaVazia, useFinance, type Soma } from "../lib/finance";
 import { fmtShort, toISO, todayT } from "../lib/dates";
@@ -37,8 +37,8 @@ function ordenar<T>(rows: T[], get: (r: T) => string | number, dir: Dir, ativo =
 }
 const Cols = ({ cw, keys }: { cw: ColWidths; keys: string[] }) => <colgroup>{keys.map((k) => <col key={k} style={{ width: cw.w[k] }} />)}</colgroup>;
 const larguras = (keys: string[], ws: number[]) => Object.fromEntries(keys.map((k, i) => [k, ws[i]!]));
-const K_LAN = ["date", "description", "cat", "who", "amount", "status", "urg", "obs", "x"];
-const D_LAN = larguras(K_LAN, [100, 200, 150, 130, 120, 170, 100, 200, 40]);
+const K_LAN = ["urg", "date", "description", "cat", "who", "amount", "status", "obs", "x"];
+const D_LAN = larguras(K_LAN, [100, 100, 200, 150, 120, 120, 170, 200, 40]);
 
 // ------------------------------------------------------------------ componentes
 function Money({ value, onCommit, className = "money-in" }: { value: number; onCommit: (n: number) => void; className?: string }) {
@@ -62,8 +62,8 @@ function Bar({ budget, s }: { budget: number; s: Soma }) {
   const base = Math.max(budget, total, 1);
   const over = total > budget && budget > 0;
   return (
-    <div className={`fbar${over ? " over" : ""}`} title={STATUS_FIN.map((x) => `${x.label}: ${brl(s[x.key])}`).join("\n") + `\nOrçado: ${brl(budget)}`}>
-      {(["realizado", "enviado", "aguardando", "planejado"] as const).map((k) => <i key={k} style={{ width: `${(s[k] / base) * 100}%`, background: COR[k] }} />)}
+    <div className={`fbar${over ? " over" : ""}`} title={`Realizado: ${brl(s.realizado)}\nPlanejado: ${brl(s.planejado + s.enviado + s.aguardando)}\nOrçado: ${brl(budget)}`}>
+      {[[s.realizado, COR.realizado], [s.planejado + s.enviado + s.aguardando, COR.planejado]].map(([v, c], i) => <i key={i} style={{ width: `${((v as number) / base) * 100}%`, background: c as string }} />)}
     </div>
   );
 }
@@ -72,9 +72,7 @@ function linhasResumo(budget: number, s: Soma) {
   const livre = budget - soma(s);
   return [
     { label: "Realizado", v: s.realizado, c: COR.realizado, tone: undefined as string | undefined },
-    { label: "Enviado para pagamento", v: s.enviado, c: COR.enviado, tone: undefined },
-    { label: "Aguardando parceiros", v: s.aguardando, c: COR.aguardando, tone: undefined },
-    { label: "Planejado", v: s.planejado, c: COR.planejado, tone: undefined },
+    { label: "Planejado", v: s.planejado + s.enviado + s.aguardando, c: COR.planejado, tone: undefined },
     { label: "Não executado", v: livre, c: "#d5dbe3", tone: livre < 0 ? "neg" : undefined },
   ];
 }
@@ -196,8 +194,7 @@ function WhoPicker({ ids, onChange }: { ids: string[]; onChange: (ids: string[])
       <button className="cell-btn" onClick={(e) => { setQ(""); pop.open(e); }} title={pessoas.map((p) => displayName(p)).join(", ")}>
         {pessoas.length === 0 ? <span className="muted ph">Vazio</span> : (
           <span className="who">
-            <span className="stack">{pessoas.slice(0, 3).map((p) => <Avatar key={p!.id} p={p} size={22} />)}</span>
-            <span className="who-n">{pessoas.length === 1 ? firstName(pessoas[0]) : pessoas.length > 3 ? `+${pessoas.length - 3}` : `${pessoas.length} pessoas`}</span>
+            <span className="stack">{pessoas.slice(0, 4).map((p) => <Avatar key={p!.id} p={p} size={24} />)}{pessoas.length > 4 && <span className="av more-n">+{pessoas.length - 4}</span>}</span>
           </span>
         )}
       </button>
@@ -400,13 +397,13 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
             <Cols cw={cwL} keys={K_LAN} />
             <thead>
               <tr>
+                <LTh label="Urgência" k="urg" icon={<Flag size={13} />} st={sL} cw={cwL} />
                 <LTh label="Prazo" k="date" icon={<Calendar size={13} />} st={sL} cw={cwL} />
                 <LTh label="Descrição" k="description" icon={<Type size={13} />} st={sL} cw={cwL} />
                 <LTh label="Categoria" k="cat" icon={<Tag size={13} />} st={sL} cw={cwL} />
                 <LTh label="Responsável" k="who" icon={<Users size={13} />} st={sL} cw={cwL} />
                 <LTh label="Valor" k="amount" icon={<Banknote size={13} />} st={sL} cw={cwL} right />
                 <LTh label="Situação" k="status" icon={<CircleDot size={13} />} st={sL} cw={cwL} />
-                <LTh label="Urgência" k="urg" icon={<Flag size={13} />} st={sL} cw={cwL} />
                 <LTh label="Observações" k="obs" icon={<FileText size={13} />} st={sL} cw={cwL} />
                 <th />
               </tr>
@@ -451,10 +448,10 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
             )}
             <tfoot>
               <tr>
-                <td colSpan={3} className="muted">{lancs.length} {lancs.length === 1 ? "lançamento" : "lançamentos"}</td>
+                <td colSpan={4} className="muted">{lancs.length} {lancs.length === 1 ? "lançamento" : "lançamentos"}</td>
                 <td className="muted" style={{ textAlign: "right" }}>Soma</td>
                 <td className="sum">{brl(total)}</td>
-                <td colSpan={4} />
+                <td colSpan={3} />
               </tr>
             </tfoot>
           </table>
@@ -611,8 +608,9 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
   const tone = d === null ? undefined : d < 0 ? "venc" : d <= JANELA_PRAZO ? "prox" : undefined;
   return (
     <tr>
+      <td><UrgPicker value={e.urgency} onPick={(u) => onChange({ urgency: u })} /></td>
       <td><DateCell value={e.date} tone={tone} onPick={(x) => onChange({ date: x })} /></td>
-      <td><input className="desc-in" defaultValue={e.description} key={e.description} placeholder="Descrição" onBlur={(ev) => ev.target.value !== e.description && onChange({ description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
+      <td><input className="desc-in" defaultValue={e.description} key={e.description} onBlur={(ev) => ev.target.value !== e.description && onChange({ description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
       <td>
         <CatPicker linhas={cats} cor={cor} value={e.line_id} onPick={(id) => id && onChange({ line_id: id })} onCreate={onCreate}
           trigger={(open) => <button className="cell-btn" onClick={open}>{cat ? <CatPill nome={cat.category} cor={cor(cat.id)} /> : <span className="muted ph">Vazio</span>}</button>} />
@@ -620,8 +618,7 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
       <td><WhoPicker ids={e.assignee_ids} onChange={(ids) => onChange({ assignee_ids: ids })} /></td>
       <td className="r"><Money className="money-in" value={e.amount} onCommit={(n) => onChange({ amount: n })} /></td>
       <td><SitPicker value={e.status} onPick={(st) => onChange({ status: st })} /></td>
-      <td><UrgPicker value={e.urgency} onPick={(u) => onChange({ urgency: u })} /></td>
-      <td><input className="desc-in obs-in" defaultValue={e.remarks} key={e.remarks} placeholder="Observações" onBlur={(ev) => ev.target.value !== e.remarks && onChange({ remarks: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
+      <td><input className="desc-in obs-in" defaultValue={e.remarks} key={e.remarks} onBlur={(ev) => ev.target.value !== e.remarks && onChange({ remarks: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
       <td className="c-del"><button className="row-del" title="Excluir lançamento" onClick={onDelete}><Trash2 size={14} /></button></td>
     </tr>
   );

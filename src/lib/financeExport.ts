@@ -62,11 +62,11 @@ export function csvLancamentos(projetos: Project[], lines: BudgetLine[], expense
 }
 
 export function csvCategorias(projetos: Project[], lines: BudgetLine[], byLine: Map<string, Soma>, nomeArquivo: string) {
-  const linhas: (string | number)[][] = [["Projeto", "Categoria", "Orçado (R$)", "Realizado (R$)", "Enviado para pagamento (R$)", "Aguardando parceiros (R$)", "Planejado (R$)", "Saldo (R$)", "Uso (%)"]];
+  const linhas: (string | number)[][] = [["Projeto", "Categoria", "Orçado (R$)", "Realizado (R$)", "Planejado (R$)", "Saldo (R$)", "Uso (%)"]];
   for (const p of projetos) {
     for (const l of lines.filter((x) => x.project_id === p.id)) {
       const k = byLine.get(l.id) ?? somaVazia();
-      linhas.push([p.name, l.category, l.amount, k.realizado, k.enviado, k.aguardando, k.planejado, l.amount - soma(k), l.amount ? Math.round((soma(k) / l.amount) * 1000) / 10 : 0]);
+      linhas.push([p.name, l.category, l.amount, k.realizado, aPagar(k), l.amount - soma(k), l.amount ? Math.round((soma(k) / l.amount) * 1000) / 10 : 0]);
     }
   }
   baixar(`${nomeArquivo}-categorias-${dia()}.csv`, csv(linhas));
@@ -118,9 +118,7 @@ export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: 
   const cards: { nome: string; v: number; c: string | null }[] = [
     { nome: "Orçamento", v: budget, c: null },
     { nome: "Realizado", v: tot.realizado, c: "#1c8846" },
-    { nome: "Enviado para pagamento", v: tot.enviado, c: "#2563b0" },
-    { nome: "Aguardando parceiros", v: tot.aguardando, c: "#8a5cc2" },
-    { nome: "Planejado", v: tot.planejado, c: "#eeaf19" },
+    { nome: "Planejado", v: tot.planejado + tot.enviado + tot.aguardando, c: "#eeaf19" },
     { nome: "Não executado", v: budget - soma(tot), c: "#aeb8c4" },
   ];
   const gap = 8, cw = (W - 2 * M - gap * (cards.length - 1)) / cards.length, cy = 104, ch = 64;
@@ -140,7 +138,7 @@ export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: 
   // ---- barra de uso
   const by = cy + ch + 20, bh = 14, base = Math.max(budget, soma(tot), 1), bw = W - 2 * M;
   doc.setFillColor(...LINHA); doc.roundedRect(M, by, bw, bh, bh / 2, bh / 2, "F");
-  const seg: [string, number][] = [["#1c8846", tot.realizado], ["#2563b0", tot.enviado], ["#8a5cc2", tot.aguardando], ["#eeaf19", tot.planejado]];
+  const seg: [string, number][] = [["#1c8846", tot.realizado], ["#eeaf19", tot.planejado + tot.enviado + tot.aguardando]];
   const usados = seg.filter(([, v]) => v > 0);
   let x = M;
   usados.forEach(([c, v], i) => {
@@ -168,14 +166,14 @@ export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: 
     styles: { fontSize: 9.5, cellPadding: { top: 8, bottom: 8, left: 8, right: 8 }, textColor: TXT, lineWidth: 0 },
     headStyles: { fontSize: 7.5, fontStyle: "bold", textColor: CINZA, cellPadding: { top: 5, bottom: 7, left: 8, right: 8 } },
     footStyles: { fontStyle: "bold", textColor: NAVY, fillColor: FUNDO },
-    columnStyles: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, { halign: "right" as const }])),
-    head: [["CATEGORIA", "ORÇADO", "REALIZADO", "PLANEJADO", "A PAGAR", "SALDO", "USO"]],
-    body: linhasCat.map(({ l, k }) => [l.category, brl(l.amount), brl(k.realizado), brl(k.planejado), brl(aPagar(k)), brl(l.amount - soma(k)), l.amount ? `${Math.round((soma(k) / l.amount) * 100)}%` : "—"]),
-    foot: [["Total", brl(budget), brl(tot.realizado), brl(tot.planejado), brl(aPagar(tot)), brl(budget - soma(tot)), budget ? `${pct}%` : "—"]],
+    columnStyles: Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, { halign: "right" as const }])),
+    head: [["CATEGORIA", "ORÇADO", "REALIZADO", "PLANEJADO", "SALDO", "USO"]],
+    body: linhasCat.map(({ l, k }) => [l.category, brl(l.amount), brl(k.realizado), brl(aPagar(k)), brl(l.amount - soma(k)), l.amount ? `${Math.round((soma(k) / l.amount) * 100)}%` : "—"]),
+    foot: [["Total", brl(budget), brl(tot.realizado), brl(aPagar(tot)), brl(budget - soma(tot)), budget ? `${pct}%` : "—"]],
     didParseCell: (d) => {
       if (d.section === "body") {
         const r = linhasCat[d.row.index]!;
-        if (d.column.index === 0 || d.column.index === 5) d.cell.styles.fontStyle = "bold";
+        if (d.column.index === 0 || d.column.index === 4) d.cell.styles.fontStyle = "bold";
         if (r.over) d.cell.styles.textColor = VERM;
       }
       if (d.section === "foot" && d.column.index > 0) d.cell.styles.halign = "right";

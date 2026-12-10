@@ -448,3 +448,10 @@
 .fin .fbar { gap: 0; overflow: hidden; }
 .fin .fbar i { border-radius: 0; }
 .fin .fbar i + i { border-left: 1.5px solid #fff; }
+
+/* cabeçalhos iguais aos de Atividades */
+.fin .dbt th { background: transparent; color: var(--ink-3); font-weight: 500; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fin .dbt th .th-in span { font-weight: 500; }
+.fin .dbt th:hover .th-in { background: var(--hover); }
+.fin .who .stack .av.more-n { display: grid; place-items: center; background: #e3e8ee; color: var(--ink-2); font-size: 10px; font-weight: 700; width: 24px; height: 24px; border-radius: 50%; }
+.fin .who .stack .av { border: 2px solid #fff; box-sizing: content-box; }
