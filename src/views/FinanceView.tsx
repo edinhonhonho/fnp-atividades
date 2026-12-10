@@ -67,7 +67,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       <span className="grow" />
       {F.expenses.some((e) => e.notes === MARCA_EXEMPLO)
         ? <button className="more" onClick={() => { if (confirm("Remover os lançamentos e categorias de exemplo? O que você cadastrou não é afetado.")) void F.clearExamples(); }}>Remover exemplos</button>
-        : <button className="more" onClick={() => void F.seedExamples()}>Carregar dados de exemplo</button>}
+        : <button className="more ex" onClick={() => void F.seedExamples()}>Carregar dados de exemplo</button>}
     </div>
   );
 

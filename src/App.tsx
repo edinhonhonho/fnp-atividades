@@ -212,7 +212,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           <span className="sep">/</span>
           <span style={{ color: "var(--ink)" }}>{v.key === "gestao" && !seeAll ? "Minha alocação" : v.label}</span>
           {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
-          {!DEMO && !ws.loading && ws.area === "mobilidade" && (ws.tasks.some((t) => t.notes === MARCA_EXEMPLO)
+          {!DEMO && !isFin && !ws.loading && ws.area === "mobilidade" && (ws.tasks.some((t) => t.notes === MARCA_EXEMPLO)
             ? <button className="ex-btn" onClick={() => { if (confirm("Remover todas as atividades de exemplo? As suas atividades reais não são afetadas.")) void ws.clearExamples(); }}>Remover exemplos</button>
             : <button className="ex-btn" onClick={() => void ws.seedExamples()}>Carregar dados de exemplo</button>)}
         </div>
