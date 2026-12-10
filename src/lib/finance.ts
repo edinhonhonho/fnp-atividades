@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEMO, supabase } from "./supabase";
 import { DAY, toISO, todayT } from "./dates";
-import type { BudgetLine, Expense, Project } from "./types";
+import type { BudgetLine, Expense, ExpenseStatus, Project } from "./types";
 import { MARCA_EXEMPLO } from "./exemplos";
+
+export const STATUS_FIN: { key: ExpenseStatus; label: string; color: string }[] = [
+  { key: "planejado", label: "Planejado", color: "#eeaf19" },
+  { key: "enviado", label: "Enviado para pagamento", color: "#2563b0" },
+  { key: "atrasado", label: "Pagamento atrasado", color: "#d1495b" },
+  { key: "realizado", label: "Realizado", color: "#1c8846" },
+];
+export type Soma = Record<ExpenseStatus, number>;
+export const somaVazia = (): Soma => ({ planejado: 0, enviado: 0, atrasado: 0, realizado: 0 });
+/** Tudo que ainda não foi pago, mas já está previsto ou a caminho. */
+export const aPagar = (s: Soma) => s.planejado + s.enviado + s.atrasado;
 
 const CATEGORIAS_EXEMPLO = ["Pessoal", "Viagens e eventos", "Serviços de terceiros", "Comunicação"];
 
@@ -23,9 +34,9 @@ const demoFinance = (projects: Project[], real = false) => {
   const lines: BudgetLine[] = [];
   const expenses: Expense[] = [];
   const d = (n: number) => toISO(todayT() + n * DAY);
-  const modelo: [string, number, [string, number, number, "realizado" | "planejado"][]][] = [
-    ["Pessoal", 0.45, [["Bolsas e salários — nov", 0.16, -25, "realizado"], ["Bolsas e salários — dez", 0.16, -2, "realizado"], ["Bolsas e salários — jan", 0.16, 28, "planejado"]]],
-    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"]]],
+  const modelo: [string, number, [string, number, number, ExpenseStatus][]][] = [
+    ["Pessoal", 0.45, [["Bolsas e salários — nov", 0.16, -25, "realizado"], ["Bolsas e salários — dez", 0.16, -2, "enviado"], ["Bolsas e salários — jan", 0.16, 28, "planejado"]]],
+    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"], ["Inscrição em congresso", 0.02, -6, "atrasado"]]],
     ["Serviços de terceiros", 0.2, [["Consultoria de dados", 0.1, -8, "realizado"], ["Diagramação do relatório", 0.05, 35, "planejado"]]],
     ["Comunicação", 0.1, [["Impressão de materiais", 0.03, 14, "planejado"]]],
   ];
@@ -144,19 +155,22 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     setLines((l) => l.filter((x) => !lineIds.includes(x.id)));
   }, [expenses, lines, fail]);
 
-  /** Totais por projeto e por categoria. */
+  /** Totais por projeto, por categoria e por mês, separados por situação. */
   const totals = useMemo(() => {
-    const byProject = new Map<string, { budget: number; done: number; planned: number }>();
-    const byLine = new Map<string, { done: number; planned: number }>();
-    for (const p of projects) byProject.set(p.id, { budget: 0, done: 0, planned: 0 });
+    const byProject = new Map<string, { budget: number } & Soma>();
+    const byLine = new Map<string, Soma>();
+    const byMonth = new Map<string, Soma>();
+    for (const p of projects) byProject.set(p.id, { budget: 0, ...somaVazia() });
     for (const l of lines) { const t = byProject.get(l.project_id); if (t) t.budget += l.amount; }
     for (const e of expenses) {
       const t = byProject.get(e.project_id);
-      const k = byLine.get(e.line_id) ?? { done: 0, planned: 0 };
-      if (e.status === "realizado") { k.done += e.amount; if (t) t.done += e.amount; } else { k.planned += e.amount; if (t) t.planned += e.amount; }
+      if (t) t[e.status] += e.amount;
+      const k = byLine.get(e.line_id) ?? somaVazia();
+      k[e.status] += e.amount;
       byLine.set(e.line_id, k);
+      if (e.date) { const m = e.date.slice(0, 7); const x = byMonth.get(m) ?? somaVazia(); x[e.status] += e.amount; byMonth.set(m, x); }
     }
-    return { byProject, byLine };
+    return { byProject, byLine, byMonth };
   }, [projects, lines, expenses]);
 
   return { lines, expenses, loading, totals, seedExamples, clearExamples, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
