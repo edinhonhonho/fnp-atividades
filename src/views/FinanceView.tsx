@@ -107,24 +107,33 @@ function Waffle({ budget, s }: { budget: number; s: Soma }) {
 
 function Hero({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
   const livre = budget - soma(s);
-  const pc = (v: number) => (budget ? `${Math.round((v / budget) * 100)}% do orçamento` : undefined);
-  const K = ({ label, value, color, hint: h, tone, cls }: { label: string; value: number; color?: string; hint?: string; tone?: "neg" | "pos"; cls?: string }) => (
-    <div className={`fstat ${cls ?? ""}`}>
-      <span>{color && <i style={{ background: color }} />}{label}</span>
-      <b className={tone}>{brl(value)}</b>
-      <small>{h ?? " "}</small>
-    </div>
-  );
+  const base = Math.max(budget, soma(s), 1);
+  const pc = (v: number) => (budget ? `${Math.round((v / budget) * 100)}%` : "—");
+  const linhas: { label: string; v: number; c: string; tone?: string }[] = [
+    { label: "Realizado", v: s.realizado, c: COR.realizado },
+    { label: "Enviado para pagamento", v: s.enviado, c: COR.enviado },
+    { label: "Pagamento atrasado", v: s.atrasado, c: COR.atrasado, tone: s.atrasado > 0 ? "neg" : undefined },
+    { label: "Planejado", v: s.planejado, c: COR.planejado },
+    { label: "Saldo livre", v: livre, c: "#d5dbe3", tone: livre < 0 ? "neg" : undefined },
+  ];
   return (
     <div className="fhero">
       <div className="fcard"><h4>Uso do orçamento</h4><Waffle budget={budget} s={s} /></div>
-      <div className="fkpis">
-        <K label="Orçamento" value={budget} hint={hint} cls="total" />
-        <K label="Realizado" value={s.realizado} color={COR.realizado} hint={pc(s.realizado)} />
-        <K label="Enviado para pagamento" value={s.enviado} color={COR.enviado} hint={pc(s.enviado)} />
-        <K label="Pagamento atrasado" value={s.atrasado} color={COR.atrasado} tone={s.atrasado > 0 ? "neg" : undefined} hint={pc(s.atrasado)} />
-        <K label="Planejado" value={s.planejado} color={COR.planejado} hint={pc(s.planejado)} />
-        <K label="Saldo livre" value={livre} tone={livre < 0 ? "neg" : "pos"} hint={livre < 0 ? "acima do orçamento" : "sem destino"} cls="total" />
+      <div className="fcard fsum">
+        <div className="fsum-top">
+          <div><small>Orçamento{hint ? ` · ${hint}` : ""}</small><b>{brl(budget)}</b></div>
+        </div>
+        <div className="fsum-rows">
+          {linhas.map((l) => (
+            <div key={l.label} className="fsum-row">
+              <i style={{ background: l.c }} />
+              <span>{l.label}</span>
+              <div className="fsum-bar"><u style={{ width: `${Math.min(Math.max(l.v, 0) / base, 1) * 100}%`, background: l.c }} /></div>
+              <b className={l.tone}>{brl(l.v)}</b>
+              <em>{pc(l.v)}</em>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -430,7 +439,7 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
           )}
         </div>
         <div className="ftbl-wrap">
-          <table className="dbt lan" style={{ width: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
+          <table className="dbt lan" style={{ minWidth: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
             <Cols cw={cwL} keys={K_LAN} />
             <thead>
               <tr>

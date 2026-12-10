@@ -189,3 +189,23 @@
 .fin .cats { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
 .fin .cat-saldo b { display: inline-flex; align-items: center; gap: 4px; }
 .fin .cat-saldo b svg { margin: 0 !important; }
+
+/* ---- resumo em linhas ---- */
+.fin .fsum { display: flex; flex-direction: column; gap: 8px; }
+.fin .fsum-top small { font-size: 12px; color: var(--ink-3); font-weight: 600; display: block; }
+.fin .fsum-top b { font-family: var(--font-title); font-size: 22px; color: var(--navy); font-variant-numeric: tabular-nums; }
+.fin .fsum-rows { display: flex; flex-direction: column; }
+.fin .fsum-row { display: grid; grid-template-columns: 10px 170px minmax(60px, 1fr) 120px 40px; align-items: center; gap: 10px; height: 25px; font-size: 13px; border-top: 1px solid var(--line-2); }
+.fin .fsum-row i { width: 9px; height: 9px; border-radius: 3px; }
+.fin .fsum-row span { color: var(--ink-2); white-space: nowrap; }
+.fin .fsum-bar { height: 6px; border-radius: 99px; background: #eef1f5; overflow: hidden; }
+.fin .fsum-bar u { display: block; height: 100%; border-radius: 99px; }
+.fin .fsum-row b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--navy); }
+.fin .fsum-row b.neg { color: #c23b4e; }
+.fin .fsum-row em { font-style: normal; text-align: right; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.fin .fhero { grid-template-columns: 330px minmax(0, 1fr); }
+/* tabela de lançamentos ocupa toda a largura */
+.fin .dbt.lan { width: 100% !important; }
+.fin .ftbl-wrap { overflow-x: auto; }
+@media (max-width: 1000px) { .fin .fhero { grid-template-columns: 1fr; } }
+.fin .fhero > .fcard:first-child { display: flex; flex-direction: column; } .fin .fhero > .fcard:first-child .waffle { margin: auto 0; }
