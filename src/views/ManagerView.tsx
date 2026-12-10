@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "../lib/store";
-import { UNALLOCATED, type Task } from "../lib/types";
+import type { Task } from "../lib/types";
 import { DAY, businessDays, fmtFull, fmtHours, isLate, toISO, toT, todayT } from "../lib/dates";
 import { Avatar, displayName } from "../components/ui";
 import "./manager.css";
 
 type Period = "mes" | "mes-passado" | "trimestre" | "ano" | "custom";
-type Basis = "horas" | "capacidade";
 
 function range(p: Period, from: string, to: string): [number, number] {
   const n = new Date(todayT()), Y = n.getUTCFullYear(), M = n.getUTCMonth();
@@ -41,11 +40,10 @@ function hoursIn(t: Task, a: number, b: number) {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function ManagerView({ tasks }: { tasks: Task[] }) {
-  const { profiles, projects, projectById, profileById, updateProfile, me, childrenOf } = useWorkspace();
+  const { profiles, projects, projectById, profileById, childrenOf } = useWorkspace();
   const [period, setPeriod] = useState<Period>("mes");
   const [from, setFrom] = useState(toISO(todayT() - 30 * DAY));
   const [to, setTo] = useState(toISO(todayT()));
-  const [basis, setBasis] = useState<Basis>("horas");
   const [tip, setTip] = useState<{ x: number; y: number; html: [string, string] } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
@@ -57,8 +55,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   }, []);
 
   const [a, b] = range(period, from, to);
-  const weeks = businessDays(a, b) / 5;
-  const canEditCap = !!me && me.role !== "membro";
 
   const data = useMemo(() => {
     const per = new Map<string, Map<string, number>>();
@@ -80,20 +76,17 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
     const stacks = people.map((p) => {
       const m = per.get(p)!;
       const h = [...m.values()].reduce((s, v) => s + v, 0);
-      const cap = (profileById.get(p)?.capacity_hours ?? 40) * weeks;
-      const base = basis === "horas" ? h : Math.max(cap, h);
+      const base = h;
       const segs = projIds.filter((id) => m.get(id)).map((id) => ({
         id, h: m.get(id)!, pct: base ? m.get(id)! / base : 0,
         color: projectById.get(id)?.color ?? "#9aa3ae", name: projectById.get(id)?.name ?? "Sem projeto",
       }));
-      if (basis === "capacidade" && base > h) segs.push({ id: "__un", h: base - h, pct: (base - h) / base, color: UNALLOCATED, name: "Não alocado" });
-      return { p, h, cap, base, segs, m };
+      return { p, h, base, segs, m };
     });
     return { projIds, stacks };
-  }, [tasks, a, b, basis, weeks, profiles, projects, projectById, profileById, childrenOf]);
+  }, [tasks, a, b, profiles, projects, projectById, profileById, childrenOf]);
 
   const totH = data.stacks.reduce((s, x) => s + x.h, 0);
-  const totCap = data.stacks.reduce((s, x) => s + x.cap, 0);
   const topProj = data.projIds.map((id) => [id, data.stacks.reduce((s, x) => s + (x.m.get(id) ?? 0), 0)] as const).sort((x, y) => y[1] - x[1])[0];
   const late = tasks.filter((t) => isLate(t.due_date, t.status)).length;
 
@@ -120,24 +113,18 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </>
         )}
-        <span className="grow" />
-        <span className="muted">Percentual sobre</span>
-        <div className="seg">
-          <button className={basis === "horas" ? "on" : ""} onClick={() => setBasis("horas")}>Horas registradas</button>
-          <button className={basis === "capacidade" ? "on" : ""} onClick={() => setBasis("capacidade")}>Capacidade</button>
-        </div>
       </div>
 
       <div className="kpis">
         <div className="kpi"><span>Horas registradas</span><b>{fmtHours(totH)}</b><small>{data.stacks.length} pessoas · {fmtFull(toISO(a))} a {fmtFull(toISO(b))}</small></div>
-        <div className="kpi"><span>Ocupação da equipe</span><b>{totCap ? pct(totH / totCap) : "–"}</b><small>de {fmtHours(totCap)} de capacidade</small></div>
+        <div className="kpi"><span>Média por pessoa</span><b>{data.stacks.length ? fmtHours(totH / data.stacks.length) : "–"}</b><small>horas registradas no período</small></div>
         <div className="kpi"><span>Projeto com mais horas</span><b className="ell">{topProj ? projectById.get(topProj[0])?.name ?? "Sem projeto" : "–"}</b><small>{topProj ? `${fmtHours(topProj[1])} · ${totH ? pct(topProj[1] / totH) : "0%"} do total` : ""}</small></div>
         <div className="kpi"><span>Atividades atrasadas</span><b className={late ? "late" : ""}>{late}</b><small>abertas com prazo vencido</small></div>
       </div>
 
       <section className="mgr-card">
         <h3>Percentual médio de dedicação por projeto ou frente de atuação</h3>
-        <p className="muted">{basis === "horas" ? "Divisão das horas registradas por cada pessoa no período." : `Sobre a capacidade semanal de cada pessoa (${weeks.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} semanas úteis). O restante aparece como “Não alocado”.`}</p>
+        <p className="muted">Divisão das horas registradas por cada pessoa no período.</p>
         <div ref={box} className="chart-box" onMouseLeave={() => setTip(null)}>
           <svg width={w} height={H} fontFamily="Inter, system-ui, sans-serif" role="img" aria-label="Barras empilhadas de dedicação por pessoa">
             {[0, 25, 50, 75, 100].map((v) => {
@@ -162,7 +149,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                     const h = s.pct * plotH, y0 = yb - h;
                     yb = y0;
                     const last = j === st.segs.length - 1;
-                    const dark = s.id === "__un" || s.color === "#e0a213";
+                    const dark = s.color === "#e0a213";
                     const fg = dark ? "#1f2933" : "#fff";
                     return (
                       <g key={s.id}
@@ -191,7 +178,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
           {data.projIds.map((id) => (
             <span key={id}><i style={{ background: projectById.get(id)?.color ?? "#9aa3ae" }} />{projectById.get(id)?.name ?? "Sem projeto"}</span>
           ))}
-          {basis === "capacidade" && <span><i style={{ background: UNALLOCATED }} />Não alocado</span>}
         </div>
       </section>
 
@@ -204,7 +190,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                 <th>Pessoa</th>
                 {data.projIds.map((id) => <th key={id} className="r"><span className="hd"><i style={{ background: projectById.get(id)?.color ?? "#9aa3ae" }} />{projectById.get(id)?.name ?? "Sem projeto"}</span></th>)}
                 <th className="r">Total</th>
-                <th className="r">Capacidade (h/sem)</th>
               </tr>
             </thead>
             <tbody>
@@ -216,12 +201,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                     return <td key={id} className="r">{h ? <>{fmtHours(h)} <span className="muted">{st.base ? pct(h / st.base) : ""}</span></> : <span className="muted">–</span>}</td>;
                   })}
                   <td className="r"><b>{fmtHours(st.h)}</b></td>
-                  <td className="r">
-                    {canEditCap ? (
-                      <input className="cap" type="number" min={0} max={80} defaultValue={profileById.get(st.p)?.capacity_hours ?? 40}
-                        onBlur={(e) => { const v = Math.max(0, Math.min(80, +e.target.value || 0)); if (v !== profileById.get(st.p)?.capacity_hours) updateProfile(st.p, { capacity_hours: v }); }} />
-                    ) : (profileById.get(st.p)?.capacity_hours ?? 40)}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -229,7 +208,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
         </div>
         <p className="muted note">
           As horas de cada atividade são distribuídas pelos dias úteis entre início e fim, e só a parte que cai no período entra na conta. Atividades sem datas contam na data de criação.
-          {!canEditCap && " A capacidade semanal só pode ser alterada por quem tem papel de gerente."}
         </p>
       </section>
 

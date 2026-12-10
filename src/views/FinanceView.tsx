@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Download, FileText, Flag, Layers, Plus, Tag, Trash2, Type, Users } from "lucide-react";
 import { ColResize, useColWidths, type ColWidths } from "../components/colresize";
@@ -298,6 +298,20 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const sL0 = useSort<LK>(null);
   const [novos, setNovos] = useState<Set<string>>(new Set());
   const [soPrazo, setSoPrazo] = useState(false);
+  const alvo = qs.get("l");
+  const feito = useRef<string | null>(null);
+  useEffect(() => {
+    if (!alvo || F.loading || feito.current === alvo || !F.expenses.some((e) => e.id === alvo)) return;
+    feito.current = alvo;
+    setFiltroStatus("todos"); setFiltroCat(""); setSoPrazo(false); setFechados(new Set());
+    setTimeout(() => {
+      const tr = document.querySelector<HTMLElement>(`tr[data-lid="${alvo}"]`);
+      if (!tr) return;
+      tr.scrollIntoView({ block: "center", behavior: "smooth" });
+      tr.classList.add("flash");
+      setTimeout(() => tr.classList.remove("flash"), 2200);
+    }, 120);
+  }, [alvo, F.loading, F.expenses]);
   const [alertaAberto, setAlertaAberto] = useState(false);
   const sL = { ...sL0, toggle: (k: LK) => { setNovos(new Set()); sL0.toggle(k); } };
   const expPop = usePop();
@@ -607,7 +621,7 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
   const d = e.date && e.status !== "realizado" ? diasAte(e.date, hoje) : null;
   const tone = d === null ? undefined : d < 0 ? "venc" : d <= JANELA_PRAZO ? "prox" : undefined;
   return (
-    <tr>
+    <tr data-lid={e.id}>
       <td><UrgPicker value={e.urgency} onPick={(u) => onChange({ urgency: u })} /></td>
       <td><DateCell value={e.date} tone={tone} onPick={(x) => onChange({ date: x })} /></td>
       <td><input className="desc-in" defaultValue={e.description} key={e.description} onBlur={(ev) => ev.target.value !== e.description && onChange({ description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>

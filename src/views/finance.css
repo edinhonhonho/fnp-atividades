@@ -455,3 +455,6 @@
 .fin .dbt th:hover .th-in { background: var(--hover); }
 .fin .who .stack .av.more-n { display: grid; place-items: center; background: #e3e8ee; color: var(--ink-2); font-size: 10px; font-weight: 700; width: 24px; height: 24px; border-radius: 50%; }
 .fin .who .stack .av { border: 2px solid #fff; box-sizing: content-box; }
+
+.fin .lan tbody tr.flash td { animation: finflash 2.2s ease-out; }
+@keyframes finflash { 0%, 55% { background: #fff6d6; } 100% { background: transparent; } }

@@ -164,6 +164,11 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           </div>
         </div>
         <div className="side-scroll">
+          <button className="nav gsearch" onClick={() => setQuick(true)} title="Busca global (Ctrl+K)">
+            <Search />
+            Buscar
+            <kbd className="kbd">Ctrl K</kbd>
+          </button>
           <div className="side-label">Gerências</div>
           {AREAS.map((a) => (
             <NavLink key={a.key} to={`/${a.key}/${view}`} className={({ isActive }) => `nav${isActive || a.key === area ? " on" : ""}`}>
@@ -235,7 +240,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             <span className="grow" />
             {!isMgr && (
               <>
-                <label className="search-box"><Search size={15} /><input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} /><kbd className="kbd" onClick={() => setQuick(true)} title="Busca rápida">Ctrl K</kbd></label>
+                <label className="search-box"><Search size={15} /><input placeholder="Buscar atividades…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
                 <button className="btn-new" onClick={newTask}><Plus />Nova</button>
               </>
             )}
@@ -275,7 +280,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
         </div>
       </main>
 
-      {quick && <QuickSearch onPick={setOpen} onClose={() => setQuick(false)} />}
+      {quick && <QuickSearch onPick={setOpen} onFin={(pid, eid) => nav(`/${area}/financas-projetos?p=${pid}${eid ? `&l=${eid}` : ""}`)} onClose={() => setQuick(false)} />}
       {open && <TaskPeek id={open} onClose={closePeek} onOpen={setOpen} />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} onProjects={() => { setShowSettings(false); setShowProjects(true); }} />}
       {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
