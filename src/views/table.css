@@ -48,3 +48,6 @@
 .grp-tg { display: grid; place-items: center; width: 24px; height: 24px; border: 0; background: none; border-radius: 5px; color: var(--ink-3); }
 .grp-tg:hover { background: var(--hover-2); color: var(--ink); }
 .grp-h { margin-left: 8px; font-variant-numeric: tabular-nums; }
+
+/* coluna Responsável sem linha divisória à direita */
+.dbt.who-first th:nth-child(2), .dbt.who-first td:nth-child(2) { border-left: 0; }

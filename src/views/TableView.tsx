@@ -11,7 +11,7 @@ import "./table.css";
 
 type Key = "title" | "status" | "project_id" | "assignee_id" | "start_date" | "end_date" | "due_date" | "hours_spent";
 const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
-  { k: "assignee_id", l: "Responsável", icon: User, w: 130 },
+  { k: "assignee_id", l: "Responsável", icon: User, w: 76 },
   { k: "title", l: "Atividade", icon: Type, w: 360 },
   { k: "status", l: "Status", icon: CircleDot, w: 150 },
   { k: "project_id", l: "Projeto", icon: Tag, w: 170 },
@@ -33,7 +33,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   const { updateTask, createTask, profileById, projectById, projects, profiles, childrenOf, seeAll } = useWorkspace();
   const cols = useMemo(() => (seeAll ? COLS : COLS.filter((c) => c.k !== "assignee_id")), [seeAll]);
   const span = cols.length + 1;
-  const cw = useColWidths("f.cw.tabela", useMemo(() => Object.fromEntries(COLS.map((c) => [c.k, c.w])), []));
+  const cw = useColWidths("f.cw.tabela2", useMemo(() => Object.fromEntries(COLS.map((c) => [c.k, c.w])), []));
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
   const toggleFold = (id: string) => setFolded((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -156,15 +156,15 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
           </Popover>
         )}
       </div>
-      <table className="dbt">
+      <table className={`dbt${seeAll ? " who-first" : ""}`}>
         <colgroup>{cols.map((c) => <col key={c.k} style={{ width: cw.w[c.k] ?? c.w }} />)}<col /></colgroup>
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.k} onClick={() => setSort((s) => ({ k: c.k, d: s.k === c.k ? (s.d === 1 ? -1 : 1) : 1 }))}>
+              <th key={c.k} title={c.k === "assignee_id" ? c.l : undefined} onClick={() => setSort((s) => ({ k: c.k, d: s.k === c.k ? (s.d === 1 ? -1 : 1) : 1 }))}>
                 <span className="th-in">
                   <c.icon size={14} />
-                  {c.l}
+                  {c.k !== "assignee_id" && c.l}
                   {sort.k === c.k && (sort.d === 1 ? <ArrowUp size={13} className="srt" /> : <ArrowDown size={13} className="srt" />)}
                 </span>
                 <ColResize k={c.k} cw={cw} />

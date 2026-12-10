@@ -38,7 +38,7 @@ function ordenar<T>(rows: T[], get: (r: T) => string | number, dir: Dir, ativo =
 const Cols = ({ cw, keys }: { cw: ColWidths; keys: string[] }) => <colgroup>{keys.map((k) => <col key={k} style={{ width: cw.w[k] }} />)}</colgroup>;
 const larguras = (keys: string[], ws: number[]) => Object.fromEntries(keys.map((k, i) => [k, ws[i]!]));
 const K_LAN = ["who", "urg", "date", "description", "cat", "amount", "status", "obs", "x"];
-const D_LAN = larguras(K_LAN, [120, 100, 100, 200, 150, 120, 170, 200, 40]);
+const D_LAN = larguras(K_LAN, [76, 100, 100, 200, 150, 120, 170, 200, 40]);
 
 // ------------------------------------------------------------------ componentes
 function Money({ value, onCommit, className = "money-in" }: { value: number; onCommit: (n: number) => void; className?: string }) {
@@ -270,12 +270,12 @@ function CatPicker({ linhas, cor, value, onPick, onCreate, trigger }: { linhas: 
 type Agrupar = "none" | "cat" | "status";
 type LK = "date" | "description" | "cat" | "who" | "amount" | "status" | "urg" | "obs";
 
-function LTh({ label, k, icon, st, cw, right }: { label: string; k: LK; icon: React.ReactNode; st: ReturnType<typeof useSort<LK>>; cw: ColWidths; right?: boolean }) {
+function LTh({ label, k, icon, st, cw, right, iconOnly }: { label: string; k: LK; icon: React.ReactNode; st: ReturnType<typeof useSort<LK>>; cw: ColWidths; right?: boolean; iconOnly?: boolean }) {
   const on = st.s.k === k;
   return (
-    <th onClick={() => st.toggle(k)}>
+    <th onClick={() => st.toggle(k)} title={iconOnly ? label : undefined}>
       <div className="th-in" style={right ? { justifyContent: "flex-end" } : undefined}>
-        {icon}<span>{label}</span>{on && <span className="srt">{st.s.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}
+        {icon}{!iconOnly && <span>{label}</span>}{on && <span className="srt">{st.s.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}
       </div>
       <ColResize k={k} cw={cw} />
     </th>
@@ -315,7 +315,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const [alertaAberto, setAlertaAberto] = useState(false);
   const sL = { ...sL0, toggle: (k: LK) => { setNovos(new Set()); sL0.toggle(k); } };
   const expPop = usePop();
-  const cwL = useColWidths("f.cw.fin.lan", D_LAN);
+  const cwL = useColWidths("f.cw.fin.lan2", D_LAN);
 
   if (F.loading) return <div className="skeleton">{Array.from({ length: 4 }, (_, i) => <div key={i} />)}</div>;
 
@@ -407,11 +407,11 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   );
   const lancTabela = (
         <div className="ftbl-wrap">
-          <table className="dbt lan" style={{ minWidth: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
+          <table className="dbt lan who-first" style={{ minWidth: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
             <Cols cw={cwL} keys={K_LAN} />
             <thead>
               <tr>
-                <LTh label="Responsável" k="who" icon={<Users size={13} />} st={sL} cw={cwL} />
+                <LTh label="Responsável" k="who" icon={<Users size={13} />} st={sL} cw={cwL} iconOnly />
                 <LTh label="Urgência" k="urg" icon={<Flag size={13} />} st={sL} cw={cwL} />
                 <LTh label="Prazo" k="date" icon={<Calendar size={13} />} st={sL} cw={cwL} />
                 <LTh label="Descrição" k="description" icon={<Type size={13} />} st={sL} cw={cwL} />
