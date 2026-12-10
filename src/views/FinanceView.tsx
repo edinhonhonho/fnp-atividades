@@ -105,35 +105,65 @@ function Waffle({ budget, s }: { budget: number; s: Soma }) {
   );
 }
 
-function Hero({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
+function linhasResumo(budget: number, s: Soma) {
   const livre = budget - soma(s);
-  const base = Math.max(budget, soma(s), 1);
-  const pc = (v: number) => (budget ? `${Math.round((v / budget) * 100)}%` : "—");
-  const linhas: { label: string; v: number; c: string; tone?: string }[] = [
-    { label: "Realizado", v: s.realizado, c: COR.realizado },
-    { label: "Enviado para pagamento", v: s.enviado, c: COR.enviado },
+  return [
+    { label: "Realizado", v: s.realizado, c: COR.realizado, tone: undefined as string | undefined },
+    { label: "Enviado para pagamento", v: s.enviado, c: COR.enviado, tone: undefined },
     { label: "Pagamento atrasado", v: s.atrasado, c: COR.atrasado, tone: s.atrasado > 0 ? "neg" : undefined },
-    { label: "Planejado", v: s.planejado, c: COR.planejado },
+    { label: "Planejado", v: s.planejado, c: COR.planejado, tone: undefined },
     { label: "Saldo livre", v: livre, c: "#d5dbe3", tone: livre < 0 ? "neg" : undefined },
   ];
+}
+
+function SumCard({ budget, s, hint, compact }: { budget: number; s: Soma; hint?: string; compact?: boolean }) {
+  const base = Math.max(budget, soma(s), 1);
+  const pc = (v: number) => (budget ? `${Math.round((v / budget) * 100)}%` : "—");
+  return (
+    <div className={`fcard fsum${compact ? " compact" : ""}`}>
+      <div className="fsum-top"><div><small>Orçamento{hint ? ` · ${hint}` : ""}</small><b>{brl(budget)}</b></div></div>
+      <div className="fsum-rows">
+        {linhasResumo(budget, s).map((l) => (
+          <div key={l.label} className="fsum-row">
+            <i style={{ background: l.c }} />
+            <span>{l.label}</span>
+            <div className="fsum-bar"><u style={{ width: `${Math.min(Math.max(l.v, 0) / base, 1) * 100}%`, background: l.c }} /></div>
+            <b className={l.tone}>{brl(l.v)}</b>
+            <em>{pc(l.v)}</em>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Hero({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
   return (
     <div className="fhero">
       <div className="fcard"><h4>Uso do orçamento</h4><Waffle budget={budget} s={s} /></div>
-      <div className="fcard fsum">
-        <div className="fsum-top">
-          <div><small>Orçamento{hint ? ` · ${hint}` : ""}</small><b>{brl(budget)}</b></div>
-        </div>
-        <div className="fsum-rows">
-          {linhas.map((l) => (
-            <div key={l.label} className="fsum-row">
-              <i style={{ background: l.c }} />
-              <span>{l.label}</span>
-              <div className="fsum-bar"><u style={{ width: `${Math.min(Math.max(l.v, 0) / base, 1) * 100}%`, background: l.c }} /></div>
-              <b className={l.tone}>{brl(l.v)}</b>
-              <em>{pc(l.v)}</em>
-            </div>
-          ))}
-        </div>
+      <SumCard budget={budget} s={s} hint={hint} />
+    </div>
+  );
+}
+
+/** Faixa única: total, barra empilhada e legenda em linha. */
+function Strip({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
+  const base = Math.max(budget, soma(s), 1);
+  const pct = budget ? Math.round((soma(s) / budget) * 100) : 0;
+  const itens = linhasResumo(budget, s);
+  return (
+    <div className="fcard strip">
+      <div className="strip-top">
+        <div><small>Orçamento{hint ? ` · ${hint}` : ""}</small><b>{brl(budget)}</b></div>
+        <div className="strip-pct"><b className={pct > 100 ? "neg" : ""}>{budget ? `${pct}%` : "—"}</b><small>comprometido</small></div>
+      </div>
+      <div className="strip-bar">
+        {itens.map((i) => <u key={i.label} title={`${i.label}: ${brl(i.v)}`} style={{ width: `${(Math.max(i.v, 0) / base) * 100}%`, background: i.c }} />)}
+      </div>
+      <div className="strip-leg">
+        {itens.map((i) => (
+          <div key={i.label}><i style={{ background: i.c }} /><span>{i.label}</span><b className={i.tone}>{brl(i.v)}</b><em>{budget ? `${Math.round((i.v / budget) * 100)}%` : "—"}</em></div>
+        ))}
       </div>
     </div>
   );
@@ -358,19 +388,13 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
     <Lanc key={e.id} e={e} cats={linhas} cor={corCat} onCreate={novaCategoria} onChange={(p) => void F.updateExpense(e.id, p)} onDelete={() => void F.deleteExpense(e.id)} />
   );
 
-  return (
-    <div className="fin">
-      <div className="ftabs">
-        {ativos.map((p) => (
-          <button key={p.id} className={projeto.id === p.id ? "on" : ""} onClick={() => { nav(`/${area}/financas-projetos?p=${p.id}`); setFiltroCat(""); setFiltroStatus("todos"); }}>
-            <i style={{ background: p.color }} />{p.name}
-          </button>
-        ))}
-        <button className="more" onClick={onManageProjects}><Plus size={13} /> Projetos</button>
-        {exemplo}
-      </div>
-      <Hero budget={t.budget} s={t} hint={`${linhas.length} ${linhas.length === 1 ? "categoria" : "categorias"}`} />
 
+  const v = ["a", "b", "c", "d"].includes(qs.get("v") ?? "") ? (qs.get("v") as "a" | "b" | "c" | "d") : "atual";
+  const hintCat = `${linhas.length} ${linhas.length === 1 ? "categoria" : "categorias"}`;
+  const irProjeto = (id: string) => nav(`/${area}/financas-projetos?p=${id}${v === "atual" ? "" : `&v=${v}`}`);
+  const trocaV = (x: string) => nav(`/${area}/financas-projetos?p=${projeto.id}${x === "atual" ? "" : `&v=${x}`}`);
+
+  const catsAtual = (
       <section className="fsec">
         <header className="row">
           <div>
@@ -411,12 +435,8 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
           <button className="cat-new" onClick={() => void novaCategoria()}><Plus size={18} />Nova categoria</button>
         </div>
       </section>
-
-      <section className="fsec">
-        <header>
-          <h3>Lançamentos</h3>
-          <p className="muted">Cada gasto numa categoria, do planejado até o pagamento realizado.</p>
-        </header>
+  );
+  const lancBar = (
         <div className="lan-bar">
           <button className={`schip${filtroStatus === "todos" ? " on" : ""}`} onClick={() => setFiltroStatus("todos")}>Todos</button>
           {STATUS_FIN.map((s) => (
@@ -438,6 +458,8 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
             </Popover>
           )}
         </div>
+  );
+  const lancTabela = (
         <div className="ftbl-wrap">
           <table className="dbt lan" style={{ minWidth: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
             <Cols cw={cwL} keys={K_LAN} />
@@ -491,14 +513,213 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
             )}
             <tfoot>
               <tr>
-                <td colSpan={3} className="muted">{lancs.length} {lancs.length === 1 ? "lançamento" : "lançamentos"}</td>
-                <td className="sum">Soma {brl(total)}</td>
+                <td colSpan={2} className="muted">{lancs.length} {lancs.length === 1 ? "lançamento" : "lançamentos"}</td>
+                <td className="muted" style={{ textAlign: "right" }}>Soma</td>
+                <td className="sum">{brl(total)}</td>
                 <td colSpan={2} />
               </tr>
             </tfoot>
           </table>
         </div>
-      </section>
+  );
+  const lancSec = (
+    <section className="fsec">
+      <header>
+        <h3>Lançamentos</h3>
+        <p className="muted">Cada gasto numa categoria, do planejado até o pagamento realizado.</p>
+      </header>
+      {lancBar}
+      {lancTabela}
+    </section>
+  );
+
+  // ---- peças usadas pelas variações
+  const catHead = (l: BudgetLine) => {
+    const k = kLine(l.id);
+    return { k, usado: soma(k), sd: l.amount - soma(k), pct: l.amount ? Math.round((soma(k) / l.amount) * 100) : soma(k) ? 100 : 0 };
+  };
+  const nomeInput = (l: BudgetLine, cls = "desc-in") => (
+    <input className={cls} defaultValue={l.category} key={l.category} onClick={(e) => e.stopPropagation()}
+      onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== l.category && void F.updateLine(l.id, { category: e.target.value.trim() })}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+  );
+  // A · tabela compacta de categorias
+  const catTabela = (
+    <section className="fsec">
+      <header className="row"><div><h3>Orçamento por categoria</h3></div><div className="fsec-tools"><CatSort st={sC} /></div></header>
+      <div className="ftbl-wrap">
+        <table className="dbt lan cat-tbl">
+          <colgroup><col style={{ width: "27%" }} /><col style={{ width: "14%" }} /><col style={{ width: "13%" }} /><col style={{ width: "15%" }} /><col style={{ width: "13%" }} /><col /><col style={{ width: 44 }} /></colgroup>
+          <thead>
+            <tr>
+              <th><div className="th-in"><Tag size={13} />Categoria</div></th>
+              <th><div className="th-in" style={{ justifyContent: "flex-end" }}><Banknote size={13} />Orçado</div></th>
+              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>Realizado</div></th>
+              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>A pagar</div></th>
+              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>Saldo</div></th>
+              <th><div className="th-in">Uso</div></th>
+              <th style={{ width: 44 }} />
+            </tr>
+          </thead>
+          <tbody>
+            {linhasOrd.map((l) => {
+              const { k, sd, pct } = catHead(l);
+              return (
+                <tr key={l.id} className={filtroCat === l.id ? "pick" : ""}>
+                  <td><div className="nm"><i style={{ background: corCat(l.id) }} />{nomeInput(l)}</div></td>
+                  <td className="r"><Money value={l.amount} onCommit={(n) => void F.updateLine(l.id, { amount: n })} /></td>
+                  <td className="r pad">{brl(k.realizado)}</td>
+                  <td className="r pad">{brl(aPagar(k))}{k.atrasado > 0 && <em className="late-tag">atrasado</em>}</td>
+                  <td className={`r pad b${sd < 0 ? " neg" : ""}`}>{brl(sd)}</td>
+                  <td><div className="uso"><Bar budget={l.amount} s={k} /><em className={pct > 100 ? "neg" : ""}>{pct}%</em></div></td>
+                  <td className="c-del"><button className="row-del" title="Excluir categoria" onClick={() => void F.deleteLine(l.id)}><Trash2 size={14} /></button></td>
+                </tr>
+              );
+            })}
+            <tr className="add-row"><td colSpan={7}><button onClick={() => void novaCategoria()}><Plus size={14} /> Nova categoria</button></td></tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className="muted">Total</td>
+              <td className="sum">{brl(t.budget)}</td><td className="sum">{brl(t.realizado)}</td><td className="sum">{brl(aPagar(t))}</td>
+              <td className="sum">{brl(t.budget - soma(t))}</td><td colSpan={2} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  );
+  // B · lista lateral de categorias
+  const catLista = (
+    <div className="fcard clist">
+      <h4>Categorias</h4>
+      {linhasOrd.map((l) => {
+        const { k, sd, pct } = catHead(l);
+        return (
+          <button key={l.id} className={`ci${filtroCat === l.id ? " on" : ""}`} onClick={() => setFiltroCat(filtroCat === l.id ? "" : l.id)}>
+            <div className="ci-top"><i style={{ background: corCat(l.id) }} /><span>{l.category}</span><b className={sd < 0 ? "neg" : ""}>{brl(sd)}</b></div>
+            <div className="ci-bar"><Bar budget={l.amount} s={k} /><em className={pct > 100 ? "neg" : ""}>{pct}%</em></div>
+            <div className="ci-sub">de {brl(l.amount)}</div>
+          </button>
+        );
+      })}
+      <button className="ci-new" onClick={() => void novaCategoria()}><Plus size={14} /> Nova categoria</button>
+    </div>
+  );
+  // C/D · abas de categoria
+  const catAbas = (
+    <div className="ctabs">
+      <button className={`ctab${!filtroCat ? " on" : ""}`} onClick={() => setFiltroCat("")}>Todas <em>{brl(t.budget)}</em></button>
+      {linhasOrd.map((l) => {
+        const { pct } = catHead(l);
+        return (
+          <button key={l.id} className={`ctab${filtroCat === l.id ? " on" : ""}`} onClick={() => setFiltroCat(l.id)}>
+            <i style={{ background: corCat(l.id) }} />{l.category}<em className={pct > 100 ? "neg" : ""}>{pct}%</em>
+          </button>
+        );
+      })}
+      <button className="ctab new" onClick={() => void novaCategoria()}><Plus size={13} /></button>
+    </div>
+  );
+  const catDetalhe = (() => {
+    const l = linhas.find((x) => x.id === filtroCat);
+    if (!l) return null;
+    const { k, sd, pct } = catHead(l);
+    return (
+      <div className="fcard cdet" style={{ ["--cc" as string]: corCat(l.id) }}>
+        <div className="cdet-top">
+          <i className="sw" />{nomeInput(l, "cat-name")}
+          <span className="grow" />
+          <div className="cdet-orc"><small>Orçado</small><Money value={l.amount} onCommit={(n) => void F.updateLine(l.id, { amount: n })} /></div>
+          <button className="icon-del" title="Excluir categoria" onClick={() => void F.deleteLine(l.id)}><Trash2 size={14} /></button>
+        </div>
+        <div className="cat-bar"><Bar budget={l.amount} s={k} /><em className={pct > 100 ? "neg" : ""}>{pct}%</em></div>
+        <div className="cdet-nums">
+          {STATUS_FIN.map((x) => <div key={x.key}><small><i style={{ background: x.color }} />{x.label}</small><b>{brl(k[x.key])}</b></div>)}
+          <div><small>Saldo</small><b className={sd < 0 ? "neg" : "pos"}>{brl(sd)}</b></div>
+        </div>
+      </div>
+    );
+  })();
+  // D · quadro por situação
+  const quadro = (
+    <div className="board">
+      {STATUS_FIN.map((x) => {
+        const col = lancs.filter((e) => e.status === x.key);
+        return (
+          <div key={x.key} className="bcol">
+            <div className="bcol-h"><SitPill s={x.key} /><span className="muted">{col.length}</span><span className="grow" /><b>{brl(col.reduce((a, e) => a + e.amount, 0))}</b></div>
+            {col.map((e) => {
+              const c = linhas.find((q) => q.id === e.line_id);
+              return (
+                <div key={e.id} className="bcard">
+                  <div className="bcard-row">
+                    <input className="desc-in" defaultValue={e.description} key={e.description} placeholder="Descrição" onBlur={(ev) => ev.target.value !== e.description && void F.updateExpense(e.id, { description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} />
+                    <button className="row-del" title="Excluir" onClick={() => void F.deleteExpense(e.id)}><Trash2 size={14} /></button>
+                  </div>
+                  <div className="bcard-row">
+                    <CatPicker linhas={linhas} cor={corCat} value={e.line_id} onPick={(id) => id && void F.updateExpense(e.id, { line_id: id })} onCreate={novaCategoria}
+                      trigger={(open) => <button className="cell-btn auto" onClick={open}>{c ? <CatPill nome={c.category} cor={corCat(c.id)} /> : <span className="muted ph">Categoria</span>}</button>} />
+                    <span className="grow" />
+                    <div className="bdate"><DateCell value={e.date} onPick={(d) => void F.updateExpense(e.id, { date: d })} /></div>
+                  </div>
+                  <div className="bcard-row">
+                    <SitPicker value={e.status} onPick={(s) => void F.updateExpense(e.id, { status: s })} />
+                  </div>
+                  <div className="bcard-row">
+                    <span className="grow" />
+                    <Money value={e.amount} onCommit={(n) => void F.updateExpense(e.id, { amount: n })} />
+                  </div>
+                </div>
+              );
+            })}
+            <button className="bcol-add" onClick={() => void novoLanc({ status: x.key })}><Plus size={14} /> Novo</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+  const lancSecD = (
+    <section className="fsec">
+      <header><h3>Lançamentos por situação</h3><p className="muted">Mude a situação de um lançamento para movê-lo entre as colunas.</p></header>
+      {quadro}
+    </section>
+  );
+
+  const corpo =
+    v === "a" ? <><Strip budget={t.budget} s={t} hint={hintCat} />{catTabela}{lancSec}</>
+    : v === "b" ? (
+      <div className="lateral">
+        <aside>
+          <div className="fcard"><h4>Uso do orçamento</h4><Waffle budget={t.budget} s={t} /></div>
+          <SumCard budget={t.budget} s={t} hint={hintCat} compact />
+          {catLista}
+        </aside>
+        <main>{lancSec}</main>
+      </div>
+    )
+    : v === "c" ? <><Strip budget={t.budget} s={t} hint={hintCat} />{catAbas}{catDetalhe}{lancSec}</>
+    : v === "d" ? <><Strip budget={t.budget} s={t} hint={hintCat} />{catAbas}{lancSecD}</>
+    : <><Hero budget={t.budget} s={t} hint={hintCat} />{catsAtual}{lancSec}</>;
+
+  return (
+    <div className="fin">
+      <div className="vsw">
+        <span>Variação da página</span>
+        {([["atual", "Atual"], ["a", "A · Compacta"], ["b", "B · Lateral"], ["c", "C · Foco na categoria"], ["d", "D · Quadro"]] as const).map(([k, l]) => (
+          <button key={k} className={v === k ? "on" : ""} onClick={() => trocaV(k)}>{l}</button>
+        ))}
+      </div>
+      <div className="ftabs">
+        {ativos.map((p) => (
+          <button key={p.id} className={projeto.id === p.id ? "on" : ""} onClick={() => { irProjeto(p.id); setFiltroCat(""); setFiltroStatus("todos"); }}>
+            <i style={{ background: p.color }} />{p.name}
+          </button>
+        ))}
+        <button className="more" onClick={onManageProjects}><Plus size={13} /> Projetos</button>
+        {exemplo}
+      </div>
+      {corpo}
       <Legend />
     </div>
   );
