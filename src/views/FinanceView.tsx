@@ -1,19 +1,21 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Layers, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Layers, Plus, Tag, Trash2, Type } from "lucide-react";
 import { ColResize, useColWidths, type ColWidths } from "../components/colresize";
 import { DateMenu, Popover, usePop } from "../components/ui";
 import { useWorkspace } from "../lib/store";
-import { STATUS_FIN, aPagar, brl, brlShort, parseMoney, somaVazia, useFinance, type Soma } from "../lib/finance";
+import { STATUS_FIN, aPagar, brl, parseMoney, somaVazia, useFinance, type Soma } from "../lib/finance";
 import { fmtShort, toISO, todayT } from "../lib/dates";
 import { MARCA_EXEMPLO } from "../lib/exemplos";
-import type { Expense, ExpenseStatus } from "../lib/types";
+import type { BudgetLine, Expense, ExpenseStatus } from "../lib/types";
 import "./finance.css";
 
 const COR = Object.fromEntries(STATUS_FIN.map((s) => [s.key, s.color])) as Record<ExpenseStatus, string>;
 const ROT = Object.fromEntries(STATUS_FIN.map((s) => [s.key, s.label])) as Record<ExpenseStatus, string>;
 const ORDEM = (s: ExpenseStatus) => STATUS_FIN.findIndex((x) => x.key === s);
 const soma = (s: Soma) => s.planejado + s.enviado + s.atrasado + s.realizado;
+const CURTO: Record<ExpenseStatus, string> = { planejado: "Planejado", enviado: "Enviado", atrasado: "Atrasado", realizado: "Realizado" };
+const CAT_COLORS = ["#2563b0", "#e0a213", "#1c8846", "#8a5cc2", "#d1495b", "#0f9fb0", "#a8702a", "#5b6b7f"];
 
 // ------------------------------------------------------------------ ordenação
 type Dir = 1 | -1;
@@ -32,7 +34,7 @@ function ordenar<T>(rows: T[], get: (r: T) => string | number, dir: Dir) {
 function Th<K extends string>({ label, k, st, cw, className }: { label: string; k: K; st?: ReturnType<typeof useSort<K>>; cw: ColWidths; className?: string }) {
   const on = !!st && st.s.k === k;
   return (
-    <th className={`${st ? "sortable " : ""}${className ?? ""}${on ? " on" : ""}`} onClick={st ? () => st.toggle(k) : undefined} aria-sort={on ? (st!.s.dir === 1 ? "ascending" : "descending") : undefined}>
+    <th className={`${st ? "sortable " : ""}${className ?? ""}${on ? " on" : ""}`} onClick={st ? () => st.toggle(k) : undefined}>
       <span>{label}{on && (st!.s.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}</span>
       <ColResize k={k} cw={cw} />
     </th>
@@ -41,20 +43,19 @@ function Th<K extends string>({ label, k, st, cw, className }: { label: string; 
 const Cols = ({ cw, keys }: { cw: ColWidths; keys: string[] }) => <colgroup>{keys.map((k) => <col key={k} style={{ width: cw.w[k] }} />)}</colgroup>;
 const larguras = (keys: string[], ws: number[]) => Object.fromEntries(keys.map((k, i) => [k, ws[i]!]));
 const K_PROJ = ["nome", "budget", "realizado", "pagar", "saldo", "uso"];
-const K_CAT = ["nome", "budget", "realizado", "pagar", "saldo", "uso", "x"];
 const K_LAN = ["date", "description", "cat", "amount", "status", "x"];
 const D_PROJ = larguras(K_PROJ, [230, 130, 130, 210, 130, 160]);
-const D_CAT = larguras(K_CAT, [220, 130, 120, 200, 120, 150, 44]);
-const D_LAN = larguras(K_LAN, [120, 250, 180, 130, 210, 44]);
+const D_LAN = larguras(K_LAN, [120, 300, 190, 140, 200, 44]);
 
 // ------------------------------------------------------------------ componentes
-function Money({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
+function Money({ value, onCommit, className = "money-in" }: { value: number; onCommit: (n: number) => void; className?: string }) {
   const [txt, setTxt] = useState<string | null>(null);
   return (
     <input
-      className="money-in"
+      className={className}
       inputMode="decimal"
       value={txt ?? brl(value)}
+      onClick={(e) => e.stopPropagation()}
       onFocus={(e) => { setTxt(value ? String(value).replace(".", ",") : ""); e.target.select(); }}
       onChange={(e) => setTxt(e.target.value)}
       onBlur={() => { if (txt !== null) { const n = parseMoney(txt); if (n !== value) onCommit(n); } setTxt(null); }}
@@ -74,6 +75,7 @@ function Bar({ budget, s }: { budget: number; s: Soma }) {
   );
 }
 
+/** Waffle: 100 quadrados, cada um 1% do orçamento (ou do total gasto, se passou do orçamento). */
 function Waffle({ budget, s }: { budget: number; s: Soma }) {
   const total = soma(s);
   const base = Math.max(budget, total, 1);
@@ -81,7 +83,6 @@ function Waffle({ budget, s }: { budget: number; s: Soma }) {
     ...(["realizado", "enviado", "atrasado", "planejado"] as const).map((k) => ({ label: ROT[k], v: s[k], c: COR[k] })),
     { label: "Saldo livre", v: Math.max(budget - total, 0), c: "#e3e8ee" },
   ];
-  // 100 quadrados; maiores restos para fechar exatamente 100
   const raw = ordem.map((g) => (g.v / base) * 100);
   const n = raw.map(Math.floor);
   let falta = 100 - n.reduce((a, b) => a + b, 0);
@@ -92,18 +93,39 @@ function Waffle({ budget, s }: { budget: number; s: Soma }) {
   const pct = budget ? Math.round((total / budget) * 100) : 0;
   const excedeu = budget > 0 && total > budget;
   return (
-    <div className="waffle-wrap">
+    <>
       <div className="waffle" role="img" aria-label={`${pct}% do orçamento comprometido`}>
         {cel.map((c, i) => <i key={i} style={{ background: c.c }} title={`${c.label}: ${brl(c.v)}`} />)}
       </div>
-      <div className="w-side">
-        <div className="w-big" style={{ color: excedeu ? "#c23b4e" : "#103758" }}>{budget ? `${pct}%` : "—"}<small>do orçamento comprometido</small></div>
-        <ul className="d-leg">
-          {ordem.map((g) => (
-            <li key={g.label}><i style={{ background: g.c }} /><span>{g.label}</span><b>{brlShort(g.v)}</b><em>{budget ? `${Math.round((g.v / base) * 100)}%` : ""}</em></li>
-          ))}
-        </ul>
-        <p className="w-note">Cada quadrado = {excedeu ? "1% do total gasto" : "1% do orçamento"}.{excedeu && <b> Excedeu o orçamento em {brl(total - budget)}.</b>}</p>
+      <div className="w-foot">
+        <span className="w-big" style={{ color: excedeu ? "#c23b4e" : "#103758" }}>{budget ? `${pct}%` : "—"}</span>
+        <span className="w-sub">do orçamento comprometido<br />(realizado + a pagar)</span>
+      </div>
+      <p className="w-note">Cada quadrado = {excedeu ? "1% do total gasto." : "1% do orçamento."}{excedeu && <b> Excedeu em {brl(total - budget)}.</b>}</p>
+    </>
+  );
+}
+
+function Hero({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
+  const livre = budget - soma(s);
+  const pc = (v: number) => (budget ? `${Math.round((v / budget) * 100)}% do orçamento` : undefined);
+  const K = ({ label, value, color, hint: h, tone, cls }: { label: string; value: number; color?: string; hint?: string; tone?: "neg" | "pos"; cls?: string }) => (
+    <div className={`fstat ${cls ?? ""}`}>
+      <span>{color && <i style={{ background: color }} />}{label}</span>
+      <b className={tone}>{brl(value)}</b>
+      <small>{h ?? " "}</small>
+    </div>
+  );
+  return (
+    <div className="fhero">
+      <div className="fcard"><h4>Uso do orçamento</h4><Waffle budget={budget} s={s} /></div>
+      <div className="fkpis">
+        <K label="Orçamento" value={budget} hint={hint} cls="total" />
+        <K label="Realizado" value={s.realizado} color={COR.realizado} hint={pc(s.realizado)} />
+        <K label="Enviado para pagamento" value={s.enviado} color={COR.enviado} hint={pc(s.enviado)} />
+        <K label="Pagamento atrasado" value={s.atrasado} color={COR.atrasado} tone={s.atrasado > 0 ? "neg" : undefined} hint={pc(s.atrasado)} />
+        <K label="Planejado" value={s.planejado} color={COR.planejado} hint={pc(s.planejado)} />
+        <K label="Saldo livre" value={livre} tone={livre < 0 ? "neg" : "pos"} hint={livre < 0 ? "acima do orçamento" : "sem destino"} cls="total" />
       </div>
     </div>
   );
@@ -113,7 +135,7 @@ function DateCell({ value, onPick }: { value: string | null; onPick: (d: string 
   const pop = usePop();
   return (
     <>
-      <button className="cell-btn" onClick={pop.open}>{value ? fmtShort(value) : <span className="muted">Vazio</span>}</button>
+      <button className="cell-btn" onClick={pop.open}>{value ? fmtShort(value) : <span className="muted ph">Vazio</span>}</button>
       {pop.anchor && <Popover anchor={pop.anchor} onClose={pop.close} width={272}><DateMenu value={value} onPick={(d) => { onPick(d); pop.close(); }} /></Popover>}
     </>
   );
@@ -127,7 +149,7 @@ function SitPicker({ value, onPick }: { value: ExpenseStatus; onPick: (s: Expens
   const pop = usePop();
   return (
     <>
-      <button className="spick" onClick={pop.open}><SitPill s={value} /><ChevronDown size={13} /></button>
+      <button className="cell-btn" onClick={pop.open}><SitPill s={value} /></button>
       {pop.anchor && (
         <Popover anchor={pop.anchor} onClose={pop.close} width={250}>
           <div className="sit-menu">
@@ -145,30 +167,68 @@ function SitPicker({ value, onPick }: { value: ExpenseStatus; onPick: (s: Expens
   );
 }
 
-const Stat = ({ label, value, color, hint, tone }: { label: string; value: number; color?: string; hint?: string; tone?: "neg" | "pos" }) => (
-  <div className="fstat">
-    <span>{color && <i style={{ background: color }} />}{label}</span>
-    <b className={tone}>{brl(value)}</b>
-    {hint && <small>{hint}</small>}
-  </div>
-);
+function CatPill({ nome, cor }: { nome: string; cor: string }) {
+  return <span className="cpill" style={{ ["--c" as string]: cor }}><i /><span>{nome}</span></span>;
+}
 
-function Resumo({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
-  const livre = budget - soma(s);
+/** Seletor de categoria: lista com cor, busca e criação de categoria nova. */
+function CatMenu({ linhas, cor, value, onPick, onCreate, todas, onClose }: { linhas: BudgetLine[]; cor: (id: string) => string; value: string; onPick: (id: string) => void; onCreate?: (nome: string) => Promise<string | null>; todas?: boolean; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [novo, setNovo] = useState("");
+  const lista = linhas.filter((l) => l.category.toLowerCase().includes(q.trim().toLowerCase()));
   return (
-    <div className="fstats">
-      <Stat label="Orçamento" value={budget} hint={hint} />
-      <Stat label="Realizado" value={s.realizado} color={COR.realizado} hint={budget ? `${Math.round((s.realizado / budget) * 100)}% do orçamento` : undefined} />
-      <Stat label="Enviado para pagamento" value={s.enviado} color={COR.enviado} />
-      <Stat label="Pagamento atrasado" value={s.atrasado} color={COR.atrasado} tone={s.atrasado > 0 ? "neg" : undefined} />
-      <Stat label="Planejado" value={s.planejado} color={COR.planejado} hint="ainda a gastar" />
-      <Stat label="Saldo livre" value={livre} tone={livre < 0 ? "neg" : "pos"} hint="sem destino" />
+    <div className="cat-menu">
+      <div className="sm-h">Categoria</div>
+      {linhas.length > 6 && <input className="cm-search" autoFocus placeholder="Buscar categoria…" value={q} onChange={(e) => setQ(e.target.value)} />}
+      <div className="cm-list">
+        {todas && <button className="opt" onClick={() => { onPick(""); onClose(); }}>Todas as categorias{value === "" && <Check className="ck" />}</button>}
+        {lista.map((l) => (
+          <button key={l.id} className="opt" onClick={() => { onPick(l.id); onClose(); }}>
+            <i className="cm-sw" style={{ background: cor(l.id) }} />
+            {l.category}
+            {value === l.id && <Check className="ck" />}
+          </button>
+        ))}
+        {!lista.length && <div className="muted" style={{ padding: "8px" }}>Nenhuma categoria.</div>}
+      </div>
+      {onCreate && (
+        <form className="cm-new" onSubmit={async (e) => { e.preventDefault(); const n = novo.trim(); if (!n) return; const id = await onCreate(n); if (id) { onPick(id); onClose(); } }}>
+          <input placeholder="Nova categoria…" value={novo} onChange={(e) => setNovo(e.target.value)} />
+          <button className="cm-go" type="submit">Criar</button>
+        </form>
+      )}
     </div>
   );
 }
 
-// ------------------------------------------------------------------ página
+function CatPicker({ linhas, cor, value, onPick, onCreate, trigger }: { linhas: BudgetLine[]; cor: (id: string) => string; value: string; onPick: (id: string) => void; onCreate?: (nome: string) => Promise<string | null>; trigger: (open: (e: { currentTarget: HTMLElement }) => void) => React.ReactNode }) {
+  const pop = usePop();
+  return (
+    <>
+      {trigger(pop.open)}
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={260}>
+          <CatMenu linhas={linhas} cor={cor} value={value} onPick={onPick} onCreate={onCreate} todas={!onCreate} onClose={pop.close} />
+        </Popover>
+      )}
+    </>
+  );
+}
+
 type Agrupar = "none" | "cat" | "status";
+type LK = "date" | "description" | "cat" | "amount" | "status";
+
+function LTh({ label, k, icon, st, cw, right }: { label: string; k: LK; icon: React.ReactNode; st: ReturnType<typeof useSort<LK>>; cw: ColWidths; right?: boolean }) {
+  const on = st.s.k === k;
+  return (
+    <th onClick={() => st.toggle(k)}>
+      <div className="th-in" style={right ? { justifyContent: "flex-end" } : undefined}>
+        {icon}<span>{label}</span>{on && <span className="srt">{st.s.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}
+      </div>
+      <ColResize k={k} cw={cw} />
+    </th>
+  );
+}
 
 export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" | "projetos"; onManageProjects: () => void; toast: (m: string) => void }) {
   const { projects, area } = useWorkspace();
@@ -183,10 +243,9 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
   const grpPop = usePop();
   const projeto = mode === "projetos" ? ativos.find((p) => p.id === qs.get("p")) ?? ativos[0] ?? null : null;
   const sP = useSort<"nome" | "budget" | "realizado" | "pagar" | "saldo">("nome");
-  const sC = useSort<"nome" | "budget" | "realizado" | "pagar" | "saldo">("nome");
-  const sL = useSort<"date" | "description" | "cat" | "amount" | "status">("date");
+  const sC = useSort<"nome" | "budget" | "usado" | "saldo">("nome");
+  const sL = useSort<LK>("date");
   const cwP = useColWidths("f.cw.fin.proj", D_PROJ);
-  const cwC = useColWidths("f.cw.fin.cat", D_CAT);
   const cwL = useColWidths("f.cw.fin.lan", D_LAN);
 
   if (F.loading) return <div className="skeleton">{Array.from({ length: 4 }, (_, i) => <div key={i} />)}</div>;
@@ -211,8 +270,7 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
     return (
       <div className="fin">
         <div className="ftabs"><span className="ftitle">Todos os projetos</span>{exemplo}</div>
-        <Resumo budget={tot.budget} s={tot} hint={`${ativos.length} projetos`} />
-        <div className="fcard wide"><h4>Uso do orçamento</h4><Waffle budget={tot.budget} s={tot} /></div>
+        <Hero budget={tot.budget} s={tot} hint={`${ativos.length} ${ativos.length === 1 ? "projeto" : "projetos"}`} />
         <section className="fsec">
           <header><h3>Projetos</h3><p className="muted">Clique no título de uma coluna para ordenar e arraste a borda para ajustar a largura. Clique num projeto para abrir seus detalhes.</p></header>
           <div className="ftbl-wrap">
@@ -260,10 +318,11 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
   }
   const t = F.totals.byProject.get(projeto.id) ?? { budget: 0, ...somaVazia() };
   const linhas = F.lines.filter((l) => l.project_id === projeto.id);
+  const corCat = (id: string) => CAT_COLORS[Math.max(0, linhas.findIndex((l) => l.id === id)) % CAT_COLORS.length]!;
   const kLine = (id: string) => F.totals.byLine.get(id) ?? somaVazia();
   const linhasOrd = ordenar(linhas, (l) => {
     const k = kLine(l.id);
-    return sC.s.k === "nome" ? l.category : sC.s.k === "budget" ? l.amount : sC.s.k === "realizado" ? k.realizado : sC.s.k === "pagar" ? aPagar(k) : l.amount - soma(k);
+    return sC.s.k === "nome" ? l.category : sC.s.k === "budget" ? l.amount : sC.s.k === "usado" ? (l.amount ? soma(k) / l.amount : soma(k) ? 9e9 : 0) : l.amount - soma(k);
   }, sC.s.dir);
   const catNome = (id: string) => linhas.find((l) => l.id === id)?.category ?? "";
   const lancs = ordenar(
@@ -272,6 +331,7 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
     sL.s.dir,
   );
   const hoje = toISO(todayT());
+  const novaCategoria = async (nome = "Nova categoria") => (await F.addLine(projeto.id, nome))?.id ?? null;
   const novoLanc = async (over: Partial<Expense> = {}) => {
     const l = linhas.find((x) => x.id === (over.line_id ?? filtroCat)) ?? linhas[0];
     if (!l) { toast("Crie primeiro uma categoria de orçamento."); return; }
@@ -280,12 +340,15 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
   const setAgr = (v: Agrupar) => { setAgrupar(v); try { localStorage.setItem("f.fgroup", v); } catch { /* ignora */ } };
   const grupos: { key: string; label: React.ReactNode; rows: Expense[]; prefill: Partial<Expense> }[] =
     agrupar === "cat"
-      ? linhasOrd.map((l) => ({ key: l.id, label: <b>{l.category}</b>, rows: lancs.filter((e) => e.line_id === l.id), prefill: { line_id: l.id } })).filter((g) => g.rows.length || (!filtroCat && filtroStatus === "todos"))
+      ? linhasOrd.map((l) => ({ key: l.id, label: <CatPill nome={l.category} cor={corCat(l.id)} />, rows: lancs.filter((e) => e.line_id === l.id), prefill: { line_id: l.id } })).filter((g) => g.rows.length || (!filtroCat && filtroStatus === "todos"))
       : agrupar === "status"
         ? STATUS_FIN.map((x) => ({ key: x.key, label: <SitPill s={x.key} />, rows: lancs.filter((e) => e.status === x.key), prefill: { status: x.key } as Partial<Expense> })).filter((g) => g.rows.length)
         : [];
   const nCols = K_LAN.length;
-  const linhaLanc = (e: Expense) => <Lanc key={e.id} e={e} cats={linhas} onChange={(p) => void F.updateExpense(e.id, p)} onDelete={() => void F.deleteExpense(e.id)} />;
+  const total = lancs.reduce((a, e) => a + e.amount, 0);
+  const linhaLanc = (e: Expense) => (
+    <Lanc key={e.id} e={e} cats={linhas} cor={corCat} onCreate={novaCategoria} onChange={(p) => void F.updateExpense(e.id, p)} onDelete={() => void F.deleteExpense(e.id)} />
+  );
 
   return (
     <div className="fin">
@@ -298,91 +361,104 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
         <button className="more" onClick={onManageProjects}><Plus size={13} /> Projetos</button>
         {exemplo}
       </div>
-      <Resumo budget={t.budget} s={t} hint={`${linhas.length} ${linhas.length === 1 ? "categoria" : "categorias"}`} />
-      <div className="fcard wide"><h4>Uso do orçamento</h4><Waffle budget={t.budget} s={t} /></div>
-
-      <section className="fsec">
-        <header>
-          <h3>Orçamento por categoria</h3>
-          <p className="muted">Divida o valor do projeto em categorias. O orçamento total é a soma delas.</p>
-        </header>
-        <div className="ftbl-wrap">
-          <table className="ftbl fixed" style={{ width: K_CAT.reduce((a, k) => a + (cwC.w[k] ?? 0), 0) }}>
-            <Cols cw={cwC} keys={K_CAT} />
-            <thead>
-              <tr>
-                <Th label="Categoria" k="nome" st={sC} cw={cwC} /><Th label="Orçado" k="budget" st={sC} cw={cwC} className="r" /><Th label="Realizado" k="realizado" st={sC} cw={cwC} className="r" />
-                <Th label="A pagar" k="pagar" st={sC} cw={cwC} className="r" /><Th label="Saldo" k="saldo" st={sC} cw={cwC} className="r" /><Th label="Uso" k="uso" cw={cwC} /><th />
-              </tr>
-            </thead>
-            <tbody>
-              {linhasOrd.map((l) => {
-                const k = kLine(l.id);
-                const sd = l.amount - soma(k);
-                return (
-                  <tr key={l.id}>
-                    <td><input className="cat-in" defaultValue={l.category} key={l.category} onBlur={(e) => e.target.value.trim() && e.target.value !== l.category && void F.updateLine(l.id, { category: e.target.value.trim() })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></td>
-                    <td className="r"><Money value={l.amount} onCommit={(n) => void F.updateLine(l.id, { amount: n })} /></td>
-                    <td className="r">{brl(k.realizado)}</td>
-                    <td className="r">{brl(aPagar(k))}{k.atrasado > 0 && <em className="late-tag" title={`${brl(k.atrasado)} em atraso`}>atrasado</em>}</td>
-                    <td className={`r b${sd < 0 ? " neg" : ""}`}>{sd < 0 && <AlertTriangle size={13} />}{brl(sd)}</td>
-                    <td><Bar budget={l.amount} s={k} /></td>
-                    <td><button className="icon-del" title="Excluir categoria" onClick={() => void F.deleteLine(l.id)}><Trash2 size={14} /></button></td>
-                  </tr>
-                );
-              })}
-              {linhas.length > 0 && (
-                <tr className="tot">
-                  <td>Total</td><td className="r">{brl(t.budget)}</td><td className="r">{brl(t.realizado)}</td><td className="r">{brl(aPagar(t))}</td>
-                  <td className={`r${t.budget - soma(t) < 0 ? " neg" : ""}`}>{brl(t.budget - soma(t))}</td><td /><td />
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <button className="add-row" onClick={() => void F.addLine(projeto.id)}><Plus size={14} /> Nova categoria</button>
-      </section>
+      <Hero budget={t.budget} s={t} hint={`${linhas.length} ${linhas.length === 1 ? "categoria" : "categorias"}`} />
 
       <section className="fsec">
         <header className="row">
           <div>
-            <h3>Lançamentos</h3>
-            <p className="muted">Cada gasto numa categoria, do planejado até o pagamento realizado.</p>
+            <h3>Orçamento por categoria</h3>
+            <p className="muted">O orçamento do projeto é a soma das categorias. Clique numa categoria para filtrar os lançamentos.</p>
           </div>
-          <div className="ffilters">
-            <button className={`fchip${agrupar !== "none" ? " on" : ""}`} onClick={grpPop.open}><Layers size={13} /> {agrupar === "none" ? "Agrupar" : agrupar === "cat" ? "Por categoria" : "Por situação"} <ChevronDown size={13} /></button>
-            {grpPop.anchor && (
-              <Popover anchor={grpPop.anchor} onClose={grpPop.close} width={200}>
-                {([["none", "Sem agrupamento"], ["cat", "Categoria"], ["status", "Situação"]] as const).map(([k, l]) => (
-                  <button key={k} className="opt" onClick={() => { setAgr(k); grpPop.close(); }}>{l}{agrupar === k && <Check className="ck" />}</button>
-                ))}
-              </Popover>
-            )}
-            <select value={filtroCat} onChange={(e) => setFiltroCat(e.target.value)}>
-              <option value="">Todas as categorias</option>
-              {linhas.map((l) => <option key={l.id} value={l.id}>{l.category}</option>)}
-            </select>
+          <div className="fsec-tools">
+            <CatSort st={sC} />
           </div>
         </header>
-        <div className="schips">
-          <button className={filtroStatus === "todos" ? "on" : ""} onClick={() => setFiltroStatus("todos")}>Todos</button>
+        <div className="cats">
+          {linhasOrd.map((l) => {
+            const k = kLine(l.id);
+            const usado = soma(k);
+            const sd = l.amount - usado;
+            const pct = l.amount ? Math.round((usado / l.amount) * 100) : usado ? 100 : 0;
+            const cc = corCat(l.id);
+            return (
+              <div key={l.id} className={`cat${filtroCat === l.id ? " sel" : ""}`} style={{ ["--cc" as string]: cc }} onClick={() => setFiltroCat(filtroCat === l.id ? "" : l.id)}>
+                <div className="cat-top">
+                  <i className="sw" />
+                  <input className="cat-name" defaultValue={l.category} key={l.category} onClick={(e) => e.stopPropagation()}
+                    onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== l.category && void F.updateLine(l.id, { category: e.target.value.trim() })}
+                    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+                  {k.atrasado > 0 && <em className="late-tag" title={`${brl(k.atrasado)} em atraso`}>atrasado</em>}
+                  <button className="icon-del" title="Excluir categoria" onClick={(e) => { e.stopPropagation(); void F.deleteLine(l.id); }}><Trash2 size={14} /></button>
+                </div>
+                <div className="cat-main">
+                  <div className="cat-saldo"><small>Saldo</small><b className={sd < 0 ? "neg" : ""}>{sd < 0 && <AlertTriangle size={15} style={{ marginRight: 4, verticalAlign: -2 }} />}{brl(sd)}</b></div>
+                  <div className="cat-orc"><small>Orçado</small><Money value={l.amount} onCommit={(n) => void F.updateLine(l.id, { amount: n })} /></div>
+                </div>
+                <div className="cat-bar"><Bar budget={l.amount} s={k} /><em className={usado > l.amount ? "neg" : ""}>{pct}%</em></div>
+                <div className="cat-rows">
+                  {STATUS_FIN.map((x) => (
+                    <div key={x.key} className={k[x.key] ? "" : "z"}><i style={{ background: x.color }} />{CURTO[x.key]}<b>{brl(k[x.key])}</b></div>
+                  ))}
+                </div>
+                {filtroCat === l.id && <span className="cat-hint">Filtrando lançamentos</span>}
+              </div>
+            );
+          })}
+          <button className="cat-new" onClick={() => void novaCategoria()}><Plus size={18} />Nova categoria</button>
+        </div>
+      </section>
+
+      <section className="fsec">
+        <header>
+          <h3>Lançamentos</h3>
+          <p className="muted">Cada gasto numa categoria, do planejado até o pagamento realizado.</p>
+        </header>
+        <div className="lan-bar">
+          <button className={`schip${filtroStatus === "todos" ? " on" : ""}`} onClick={() => setFiltroStatus("todos")}>Todos</button>
           {STATUS_FIN.map((s) => (
-            <button key={s.key} className={filtroStatus === s.key ? "on" : ""} onClick={() => setFiltroStatus(s.key)}><i style={{ background: s.color }} />{s.label}</button>
+            <button key={s.key} className={`schip${filtroStatus === s.key ? " on" : ""}`} onClick={() => setFiltroStatus(s.key)}><i style={{ background: s.color }} />{s.label}</button>
           ))}
+          <span className="grow" />
+          <CatPicker linhas={linhas} cor={corCat} value={filtroCat} onPick={setFiltroCat}
+            trigger={(open) => (
+              <button className={`chip${filtroCat ? " on" : ""}`} onClick={open}>
+                {filtroCat ? <><i className="dot" style={{ background: corCat(filtroCat) }} />{catNome(filtroCat)}</> : <><Tag size={13} />Categoria</>}<ChevronDown size={13} />
+              </button>
+            )} />
+          <button className={`chip${agrupar !== "none" ? " on" : ""}`} onClick={grpPop.open}><Layers size={13} /> {agrupar === "none" ? "Agrupar" : agrupar === "cat" ? "Por categoria" : "Por situação"} <ChevronDown size={13} /></button>
+          {grpPop.anchor && (
+            <Popover anchor={grpPop.anchor} onClose={grpPop.close} width={200}>
+              {([["none", "Sem agrupamento"], ["cat", "Categoria"], ["status", "Situação"]] as const).map(([k, l]) => (
+                <button key={k} className="opt" onClick={() => { setAgr(k); grpPop.close(); }}>{l}{agrupar === k && <Check className="ck" />}</button>
+              ))}
+            </Popover>
+          )}
         </div>
         <div className="ftbl-wrap">
-          <table className="ftbl fixed" style={{ width: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
+          <table className="dbt lan" style={{ width: K_LAN.reduce((a, k) => a + (cwL.w[k] ?? 0), 0) }}>
             <Cols cw={cwL} keys={K_LAN} />
             <thead>
               <tr>
-                <Th label="Data" k="date" st={sL} cw={cwL} /><Th label="Descrição" k="description" st={sL} cw={cwL} /><Th label="Categoria" k="cat" st={sL} cw={cwL} />
-                <Th label="Valor" k="amount" st={sL} cw={cwL} className="r" /><Th label="Situação" k="status" st={sL} cw={cwL} /><th />
+                <LTh label="Data" k="date" icon={<Calendar size={13} />} st={sL} cw={cwL} />
+                <LTh label="Descrição" k="description" icon={<Type size={13} />} st={sL} cw={cwL} />
+                <LTh label="Categoria" k="cat" icon={<Tag size={13} />} st={sL} cw={cwL} />
+                <LTh label="Valor" k="amount" icon={<Banknote size={13} />} st={sL} cw={cwL} right />
+                <LTh label="Situação" k="status" icon={<CircleDot size={13} />} st={sL} cw={cwL} />
+                <th />
               </tr>
             </thead>
             {agrupar === "none" ? (
               <tbody>
                 {lancs.map(linhaLanc)}
                 {!lancs.length && <tr><td colSpan={nCols} className="empty-row">Nenhum lançamento{filtroStatus !== "todos" || filtroCat ? " neste filtro" : " ainda"}.</td></tr>}
+                <tr className="add-row">
+                  <td colSpan={nCols}>
+                    <div className="add-pair">
+                      <button onClick={() => void novoLanc({ status: "planejado" })}><Plus size={14} /> Gasto planejado</button>
+                      <button onClick={() => void novoLanc({ status: "realizado" })}><Plus size={14} /> Gasto realizado</button>
+                    </div>
+                  </td>
+                </tr>
               </tbody>
             ) : (
               grupos.map((g) => {
@@ -392,51 +468,69 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
                   <tbody key={g.key} className="grp">
                     <tr className="grp-head">
                       <td colSpan={nCols}>
-                        <div className="gh">
-                          <button className="fold" onClick={() => setFechados((c) => { const n = new Set(c); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}>{fechado ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
+                        <div className="grp-in">
+                          <button className="grp-tg" onClick={() => setFechados((c) => { const n = new Set(c); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}>{fechado ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
                           {g.label}
-                          <span className="muted">{g.rows.length}</span>
-                          <span className="grow" />
-                          <b className="gsum">{brl(sub)}</b>
+                          <span className="grp-h muted">{g.rows.length}</span>
+                          <span style={{ flex: 1 }} />
+                          <b className="gsum" style={{ paddingRight: 8 }}>{brl(sub)}</b>
                         </div>
                       </td>
                     </tr>
                     {!fechado && g.rows.map(linhaLanc)}
                     {!fechado && (
-                      <tr className="grp-add"><td colSpan={nCols}><button className="add-row" onClick={() => void novoLanc(g.prefill)}><Plus size={14} /> Novo lançamento</button></td></tr>
+                      <tr className="add-row"><td colSpan={nCols}><button onClick={() => void novoLanc(g.prefill)}><Plus size={14} /> Novo lançamento</button></td></tr>
                     )}
                   </tbody>
                 );
               })
             )}
+            <tfoot>
+              <tr>
+                <td colSpan={3} className="muted">{lancs.length} {lancs.length === 1 ? "lançamento" : "lançamentos"}</td>
+                <td className="sum">Soma {brl(total)}</td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
           </table>
         </div>
-        {agrupar === "none" && (
-          <div className="add-rows">
-            <button className="add-row" onClick={() => void novoLanc({ status: "planejado" })}><Plus size={14} /> Gasto planejado</button>
-            <button className="add-row" onClick={() => void novoLanc({ status: "realizado" })}><Plus size={14} /> Gasto realizado</button>
-          </div>
-        )}
-        <span hidden>{hoje}</span>
       </section>
       <Legend />
     </div>
   );
 }
 
-function Lanc({ e, cats, onChange, onDelete }: { e: Expense; cats: { id: string; category: string }[]; onChange: (p: Partial<Expense>) => void; onDelete: () => void }) {
+function CatSort({ st }: { st: ReturnType<typeof useSort<"nome" | "budget" | "usado" | "saldo">> }) {
+  const pop = usePop();
+  const L = { nome: "Nome", budget: "Orçado", usado: "% usado", saldo: "Saldo" } as const;
+  return (
+    <>
+      <button className="chip" onClick={pop.open}>{st.s.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />} {L[st.s.k]}</button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={190}>
+          <div className="sm-h">Ordenar por</div>
+          {(Object.keys(L) as (keyof typeof L)[]).map((k) => (
+            <button key={k} className="opt" onClick={() => { st.toggle(k); pop.close(); }}>{L[k]}{st.s.k === k && <Check className="ck" />}</button>
+          ))}
+        </Popover>
+      )}
+    </>
+  );
+}
+
+function Lanc({ e, cats, cor, onCreate, onChange, onDelete }: { e: Expense; cats: BudgetLine[]; cor: (id: string) => string; onCreate: (nome: string) => Promise<string | null>; onChange: (p: Partial<Expense>) => void; onDelete: () => void }) {
+  const cat = cats.find((c) => c.id === e.line_id);
   return (
     <tr>
       <td><DateCell value={e.date} onPick={(d) => onChange({ date: d })} /></td>
-      <td><input className="cat-in" defaultValue={e.description} key={e.description} placeholder="Descrição" onBlur={(ev) => ev.target.value !== e.description && onChange({ description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
+      <td><input className="desc-in" defaultValue={e.description} key={e.description} placeholder="Descrição" onBlur={(ev) => ev.target.value !== e.description && onChange({ description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
       <td>
-        <select className="sel-in" value={e.line_id} onChange={(ev) => onChange({ line_id: ev.target.value })}>
-          {cats.map((c) => <option key={c.id} value={c.id}>{c.category}</option>)}
-        </select>
+        <CatPicker linhas={cats} cor={cor} value={e.line_id} onPick={(id) => id && onChange({ line_id: id })} onCreate={onCreate}
+          trigger={(open) => <button className="cell-btn" onClick={open}>{cat ? <CatPill nome={cat.category} cor={cor(cat.id)} /> : <span className="muted ph">Vazio</span>}</button>} />
       </td>
-      <td className="r"><Money value={e.amount} onCommit={(n) => onChange({ amount: n })} /></td>
+      <td className="r"><Money className="money-in" value={e.amount} onCommit={(n) => onChange({ amount: n })} /></td>
       <td><SitPicker value={e.status} onPick={(s) => onChange({ status: s })} /></td>
-      <td><button className="icon-del" title="Excluir lançamento" onClick={onDelete}><Trash2 size={14} /></button></td>
+      <td className="c-del"><button className="row-del" title="Excluir lançamento" onClick={onDelete}><Trash2 size={14} /></button></td>
     </tr>
   );
 }
@@ -444,8 +538,6 @@ function Lanc({ e, cats, onChange, onDelete }: { e: Expense; cats: { id: string;
 function Legend() {
   return (
     <div className="flegend">
-      {STATUS_FIN.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}
-      <span><i className="free" />Saldo livre</span>
       <span className="muted">Valores em reais. “A pagar” soma planejado, enviado para pagamento e atrasado.</span>
     </div>
   );
