@@ -30,20 +30,9 @@ function ordenar<T>(rows: T[], get: (r: T) => string | number, dir: Dir) {
     return c * dir;
   });
 }
-function Th<K extends string>({ label, k, st, cw, className }: { label: string; k: K; st?: ReturnType<typeof useSort<K>>; cw: ColWidths; className?: string }) {
-  const on = !!st && st.s.k === k;
-  return (
-    <th className={`${st ? "sortable " : ""}${className ?? ""}${on ? " on" : ""}`} onClick={st ? () => st.toggle(k) : undefined}>
-      <span>{label}{on && (st!.s.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}</span>
-      <ColResize k={k} cw={cw} />
-    </th>
-  );
-}
 const Cols = ({ cw, keys }: { cw: ColWidths; keys: string[] }) => <colgroup>{keys.map((k) => <col key={k} style={{ width: cw.w[k] }} />)}</colgroup>;
 const larguras = (keys: string[], ws: number[]) => Object.fromEntries(keys.map((k, i) => [k, ws[i]!]));
-const K_PROJ = ["nome", "budget", "realizado", "pagar", "saldo", "uso"];
 const K_LAN = ["date", "description", "cat", "amount", "status", "x"];
-const D_PROJ = larguras(K_PROJ, [230, 130, 130, 210, 130, 160]);
 const D_LAN = larguras(K_LAN, [120, 300, 190, 140, 200, 44]);
 
 // ------------------------------------------------------------------ componentes
@@ -74,37 +63,6 @@ function Bar({ budget, s }: { budget: number; s: Soma }) {
   );
 }
 
-/** Waffle: 100 quadrados, cada um 1% do orçamento (ou do total gasto, se passou do orçamento). */
-function Waffle({ budget, s }: { budget: number; s: Soma }) {
-  const total = soma(s);
-  const base = Math.max(budget, total, 1);
-  const ordem = [
-    ...(["realizado", "enviado", "atrasado", "planejado"] as const).map((k) => ({ label: ROT[k], v: s[k], c: COR[k] })),
-    { label: "Saldo livre", v: Math.max(budget - total, 0), c: "#e3e8ee" },
-  ];
-  const raw = ordem.map((g) => (g.v / base) * 100);
-  const n = raw.map(Math.floor);
-  let falta = 100 - n.reduce((a, b) => a + b, 0);
-  raw.map((r, i) => ({ i, f: r - Math.floor(r) })).sort((a, b) => b.f - a.f).forEach(({ i }) => { if (falta > 0 && ordem[i]!.v > 0) { n[i]!++; falta--; } });
-  const cel: { c: string; label: string; v: number }[] = [];
-  ordem.forEach((g, i) => { for (let k = 0; k < n[i]!; k++) cel.push({ c: g.c, label: g.label, v: g.v }); });
-  while (cel.length < 100) cel.push({ c: "#e3e8ee", label: "Saldo livre", v: 0 });
-  const pct = budget ? Math.round((total / budget) * 100) : 0;
-  const excedeu = budget > 0 && total > budget;
-  return (
-    <>
-      <div className="waffle" role="img" aria-label={`${pct}% do orçamento comprometido`}>
-        {cel.map((c, i) => <i key={i} style={{ background: c.c }} title={`${c.label}: ${brl(c.v)}`} />)}
-      </div>
-      <div className="w-foot">
-        <span className="w-big" style={{ color: excedeu ? "#c23b4e" : "#103758" }}>{budget ? `${pct}%` : "—"}</span>
-        <span className="w-sub">do orçamento comprometido</span>
-      </div>
-      <p className="w-note">Cada quadrado = {excedeu ? "1% do total gasto." : "1% do orçamento."}{excedeu && <b> Excedeu em {brl(total - budget)}.</b>}</p>
-    </>
-  );
-}
-
 function linhasResumo(budget: number, s: Soma) {
   const livre = budget - soma(s);
   return [
@@ -116,41 +74,11 @@ function linhasResumo(budget: number, s: Soma) {
   ];
 }
 
-function SumCard({ budget, s, hint, compact }: { budget: number; s: Soma; hint?: string; compact?: boolean }) {
-  const base = Math.max(budget, soma(s), 1);
-  const pc = (v: number) => (budget ? `${Math.round((v / budget) * 100)}%` : "—");
-  return (
-    <div className={`fcard fsum${compact ? " compact" : ""}`}>
-      <div className="fsum-top"><div><small>Orçamento{hint ? ` · ${hint}` : ""}</small><b>{brl(budget)}</b></div></div>
-      <div className="fsum-rows">
-        {linhasResumo(budget, s).map((l) => (
-          <div key={l.label} className="fsum-row">
-            <i style={{ background: l.c }} />
-            <span>{l.label}</span>
-            <div className="fsum-bar"><u style={{ width: `${Math.min(Math.max(l.v, 0) / base, 1) * 100}%`, background: l.c }} /></div>
-            <b className={l.tone}>{brl(l.v)}</b>
-            <em>{pc(l.v)}</em>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Hero({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
-  return (
-    <div className="fhero">
-      <div className="fcard"><h4>Uso do orçamento</h4><Waffle budget={budget} s={s} /></div>
-      <SumCard budget={budget} s={s} hint={hint} />
-    </div>
-  );
-}
-
 /** Faixa única: total e barra empilhada; cada valor fica logo abaixo do seu trecho, na cor dele. */
 function Strip({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) {
   const base = Math.max(budget, soma(s), 1);
   const pct = budget ? Math.round((soma(s) / budget) * 100) : 0;
-  const itens = linhasResumo(budget, s);
+  const itens = linhasResumo(budget, s).filter((i) => i.v > 0);
   // posição de cada rótulo: começa onde o trecho começa, mas nunca colado no anterior
   const MIN = 15.5, MAX = 100 - MIN;
   let acc = 0, ant = -MIN;
@@ -284,7 +212,7 @@ function LTh({ label, k, icon, st, cw, right }: { label: string; k: LK; icon: Re
   );
 }
 
-export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" | "projetos"; onManageProjects: () => void; toast: (m: string) => void }) {
+export function FinanceView({ onManageProjects, toast }: { onManageProjects: () => void; toast: (m: string) => void }) {
   const { projects, area } = useWorkspace();
   const nav = useNavigate();
   const [qs] = useSearchParams();
@@ -295,11 +223,9 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
   const [agrupar, setAgrupar] = useState<Agrupar>(() => { try { const v = localStorage.getItem("f.fgroup"); return v === "cat" || v === "status" ? v : "none"; } catch { return "none"; } });
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const grpPop = usePop();
-  const projeto = mode === "projetos" ? ativos.find((p) => p.id === qs.get("p")) ?? ativos[0] ?? null : null;
-  const sP = useSort<"nome" | "budget" | "realizado" | "pagar" | "saldo">("nome");
+  const projeto = ativos.find((p) => p.id === qs.get("p")) ?? ativos[0] ?? null;
   const sC = useSort<"nome" | "budget" | "usado" | "saldo">("nome");
   const sL = useSort<LK>("date");
-  const cwP = useColWidths("f.cw.fin.proj", D_PROJ);
   const cwL = useColWidths("f.cw.fin.lan", D_LAN);
 
   if (F.loading) return <div className="skeleton">{Array.from({ length: 4 }, (_, i) => <div key={i} />)}</div>;
@@ -312,54 +238,6 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
         : <button className="more ex" onClick={() => void F.seedExamples()}>Carregar dados de exemplo</button>}
     </>
   );
-
-  // ---------------------------------------------------------------- visão macro
-  if (mode === "macro") {
-    const tot = { budget: 0, ...somaVazia() };
-    for (const t of F.totals.byProject.values()) { tot.budget += t.budget; for (const k of Object.keys(somaVazia()) as ExpenseStatus[]) tot[k] += t[k]; }
-    const linhasP = ordenar(ativos, (p) => {
-      const t = F.totals.byProject.get(p.id)!;
-      return sP.s.k === "nome" ? p.name : sP.s.k === "budget" ? t.budget : sP.s.k === "realizado" ? t.realizado : sP.s.k === "pagar" ? aPagar(t) : t.budget - soma(t);
-    }, sP.s.dir);
-    return (
-      <div className="fin">
-        <div className="ftabs"><span className="ftitle">Todos os projetos</span>{exemplo}</div>
-        <Hero budget={tot.budget} s={tot} hint={`${ativos.length} ${ativos.length === 1 ? "projeto" : "projetos"}`} />
-        <section className="fsec">
-          <header><h3>Projetos</h3><p className="muted">Clique no título de uma coluna para ordenar e arraste a borda para ajustar a largura. Clique num projeto para abrir seus detalhes.</p></header>
-          <div className="ftbl-wrap">
-            <table className="ftbl fixed" style={{ width: K_PROJ.reduce((a, k) => a + (cwP.w[k] ?? 0), 0) }}>
-              <Cols cw={cwP} keys={K_PROJ} />
-              <thead>
-                <tr>
-                  <Th label="Projeto" k="nome" st={sP} cw={cwP} /><Th label="Orçamento" k="budget" st={sP} cw={cwP} className="r" /><Th label="Realizado" k="realizado" st={sP} cw={cwP} className="r" />
-                  <Th label="A pagar" k="pagar" st={sP} cw={cwP} className="r" /><Th label="Saldo livre" k="saldo" st={sP} cw={cwP} className="r" /><Th label="Uso" k="uso" cw={cwP} />
-                </tr>
-              </thead>
-              <tbody>
-                {linhasP.map((p) => {
-                  const t = F.totals.byProject.get(p.id)!;
-                  const saldo = t.budget - soma(t);
-                  return (
-                    <tr key={p.id} className="click" onClick={() => nav(`/${area}/financas-projetos?p=${p.id}`)}>
-                      <td><span className="ptag"><i style={{ background: p.color }} />{p.name}</span></td>
-                      <td className="r">{brl(t.budget)}</td>
-                      <td className="r">{brl(t.realizado)}</td>
-                      <td className="r">{brl(aPagar(t))}{t.atrasado > 0 && <em className="late-tag" title={`${brl(t.atrasado)} em atraso`}>atrasado</em>}</td>
-                      <td className={`r b${saldo < 0 ? " neg" : ""}`}>{brl(saldo)}</td>
-                      <td><Bar budget={t.budget} s={t} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {!ativos.length && <div className="empty">Nenhum projeto ainda. Crie projetos para controlar as finanças de cada um.</div>}
-        </section>
-        <Legend />
-      </div>
-    );
-  }
 
   // ---------------------------------------------------------------- projetos específicos
   if (!projeto) {
@@ -495,7 +373,7 @@ export function FinanceView({ mode, onManageProjects, toast }: { mode: "macro" |
         </div>
   );
   const lancSec = (
-    <section className="fsec panel">
+    <section className="fsec">
       <header>
         <h3>Lançamentos</h3>
         <p className="muted">Cada gasto numa categoria, do planejado até o pagamento realizado.</p>
