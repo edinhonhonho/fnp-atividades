@@ -301,6 +301,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const sL0 = useSort<LK>(null);
   const [novos, setNovos] = useState<Set<string>>(new Set());
   const [soPrazo, setSoPrazo] = useState(false);
+  const [alertaAberto, setAlertaAberto] = useState(false);
   const sL = { ...sL0, toggle: (k: LK) => { setNovos(new Set()); sL0.toggle(k); } };
   const expPop = usePop();
   const cwL = useColWidths("f.cw.fin.lan", D_LAN);
@@ -554,28 +555,27 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       {alertas.length > 0 && (
         <div className="falert" role="status">
           <div className="falert-h">
-            <AlertTriangle size={16} />
-            <b>{alertas.length} {alertas.length === 1 ? "lançamento com prazo próximo ou vencido" : "lançamentos com prazo próximo ou vencido"}</b>
-            <span className="muted">(até {JANELA_PRAZO} dias e ainda não realizados)</span>
-            <span className="grow" />
-            <button className="chip" onClick={() => setSoPrazo((v) => !v)}>{soPrazo ? "Mostrar todos" : "Ver nos lançamentos"}</button>
+            <AlertTriangle size={14} />
+            <span>{alertas.length} {alertas.length === 1 ? "lançamento com prazo próximo ou vencido" : "lançamentos com prazo próximo ou vencido"}</span>
+            <button className="falert-a" onClick={() => setAlertaAberto((v) => !v)}>{alertaAberto ? "Ocultar" : "Detalhes"}</button>
+            <button className="falert-a" onClick={() => setSoPrazo((v) => !v)}>{soPrazo ? "Mostrar todos" : "Filtrar na tabela"}</button>
           </div>
-          <ul>
-            {alertas.slice(0, 4).map((e) => {
-              const d = diasAte(e.date!, hoje);
-              return (
-                <li key={e.id} className={d < 0 ? "venc" : ""}>
-                  <span className="fa-d">{textoPrazo(d)}</span>
-                  <span className="fa-t">{e.description || "(sem descrição)"}</span>
-                  <span className="muted">{catNome(e.line_id)}</span>
-                  <span className="fa-s">{ROT[e.status]}</span>
-                  {e.urgency && <UrgPill u={e.urgency} />}
-                  <b>{brl(e.amount)}</b>
-                </li>
-              );
-            })}
-          </ul>
-          {alertas.length > 4 && <div className="muted fa-more">e mais {alertas.length - 4}…</div>}
+          {alertaAberto && (
+            <ul>
+              {alertas.map((e) => {
+                const d = diasAte(e.date!, hoje);
+                return (
+                  <li key={e.id} className={d < 0 ? "venc" : ""}>
+                    <span className="fa-d">{textoPrazo(d)}</span>
+                    <span className="fa-t">{e.description || "(sem descrição)"}</span>
+                    <span className="muted">{catNome(e.line_id)}</span>
+                    <span className="fa-s">{ROT[e.status]}</span>
+                    <b>{brl(e.amount)}</b>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
       <Strip budget={t.budget} s={t} hint={hintCat} />
