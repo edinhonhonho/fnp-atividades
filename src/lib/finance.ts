@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DEMO, supabase } from "./supabase";
+import { DAY, toISO, todayT } from "./dates";
+import type { BudgetLine, Expense, Project } from "./types";
+
+export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const brlShort = (n: number) =>
+  Math.abs(n) >= 1_000_000 ? `R$ ${(n / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi` : Math.abs(n) >= 10_000 ? `R$ ${Math.round(n / 1000).toLocaleString("pt-BR")} mil` : brl(n);
+
+/** Aceita "1.234,56", "1234,56", "1234.56" e "R$ 1.234". */
+export function parseMoney(s: string): number {
+  const t = s.replace(/[^\d,.-]/g, "");
+  if (!t) return 0;
+  const norm = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, "");
+  const n = parseFloat(norm);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+const demoFinance = (projects: Project[]) => {
+  const lines: BudgetLine[] = [];
+  const expenses: Expense[] = [];
+  const d = (n: number) => toISO(todayT() + n * DAY);
+  const modelo: [string, number, [string, number, number, "realizado" | "planejado"][]][] = [
+    ["Pessoal", 0.45, [["Bolsas e salários — nov", 0.16, -25, "realizado"], ["Bolsas e salários — dez", 0.16, -2, "realizado"], ["Bolsas e salários — jan", 0.16, 28, "planejado"]]],
+    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"]]],
+    ["Serviços de terceiros", 0.2, [["Consultoria de dados", 0.1, -8, "realizado"], ["Diagramação do relatório", 0.05, 35, "planejado"]]],
+    ["Comunicação", 0.1, [["Impressão de materiais", 0.03, 14, "planejado"]]],
+  ];
+  projects.filter((p) => !p.archived).forEach((p, pi) => {
+    const total = [480_000, 250_000, 360_000, 180_000, 120_000, 90_000, 150_000][pi % 7]!;
+    modelo.forEach(([cat, share, ex], i) => {
+      const id = `bl-${p.id}-${i}`;
+      lines.push({ id, project_id: p.id, category: cat, amount: Math.round(total * share), position: i });
+      ex.forEach(([desc, v, off, status], j) =>
+        expenses.push({ id: `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: "" }),
+      );
+    });
+  });
+  return { lines, expenses };
+};
+
+/** Orçamento por categoria e lançamentos (realizados e planejados) dos projetos da gerência. */
+export function useFinance(projects: Project[], fail: (msg: string) => void) {
+  const [lines, setLines] = useState<BudgetLine[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [loading, setLoading] = useState(true);
+  const key = projects.map((p) => p.id).join(",");
+
+  useEffect(() => {
+    if (!projects.length) { setLines([]); setExpenses([]); setLoading(false); return; }
+    if (DEMO) { const d = demoFinance(projects); setLines(d.lines); setExpenses(d.expenses); setLoading(false); return; }
+    let vivo = true;
+    setLoading(true);
+    const ids = projects.map((p) => p.id);
+    void Promise.all([
+      supabase!.from("budget_lines").select("*").in("project_id", ids).order("position"),
+      supabase!.from("expenses").select("*").in("project_id", ids).order("date", { ascending: true, nullsFirst: false }),
+    ]).then(([l, e]) => {
+      if (!vivo) return;
+      if (l.error || e.error) fail("Não foi possível carregar as finanças. Rode a migração 0008_financas.sql no Supabase.");
+      setLines(((l.data ?? []) as BudgetLine[]).map((x) => ({ ...x, amount: +x.amount })));
+      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount })));
+      setLoading(false);
+    });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const addLine = useCallback(async (project_id: string, category = "Nova categoria", amount = 0) => {
+    const row: BudgetLine = { id: crypto.randomUUID(), project_id, category, amount, position: Date.now() };
+    setLines((l) => [...l, row]);
+    if (DEMO) return row;
+    const { error } = await supabase!.from("budget_lines").insert(row);
+    if (error) { setLines((l) => l.filter((x) => x.id !== row.id)); fail("Não foi possível criar a categoria."); return null; }
+    return row;
+  }, [fail]);
+
+  const updateLine = useCallback(async (id: string, patch: Partial<BudgetLine>) => {
+    setLines((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    if (DEMO) return;
+    const { error } = await supabase!.from("budget_lines").update(patch).eq("id", id);
+    if (error) fail("Não foi possível salvar a categoria.");
+  }, [fail]);
+
+  const deleteLine = useCallback(async (id: string) => {
+    if (expenses.some((e) => e.line_id === id)) { fail("Esta categoria tem lançamentos. Mova ou exclua os lançamentos antes."); return; }
+    setLines((l) => l.filter((x) => x.id !== id));
+    if (DEMO) return;
+    const { error } = await supabase!.from("budget_lines").delete().eq("id", id);
+    if (error) fail("Não foi possível excluir a categoria.");
+  }, [expenses, fail]);
+
+  const addExpense = useCallback(async (e: Omit<Expense, "id" | "notes"> & { notes?: string }) => {
+    const row: Expense = { notes: "", ...e, id: crypto.randomUUID() };
+    setExpenses((l) => [...l, row]);
+    if (DEMO) return row;
+    const { error } = await supabase!.from("expenses").insert(row);
+    if (error) { setExpenses((l) => l.filter((x) => x.id !== row.id)); fail("Não foi possível criar o lançamento."); return null; }
+    return row;
+  }, [fail]);
+
+  const updateExpense = useCallback(async (id: string, patch: Partial<Expense>) => {
+    setExpenses((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    if (DEMO) return;
+    const { error } = await supabase!.from("expenses").update(patch).eq("id", id);
+    if (error) fail("Não foi possível salvar o lançamento.");
+  }, [fail]);
+
+  const deleteExpense = useCallback(async (id: string) => {
+    setExpenses((l) => l.filter((x) => x.id !== id));
+    if (DEMO) return;
+    const { error } = await supabase!.from("expenses").delete().eq("id", id);
+    if (error) fail("Não foi possível excluir o lançamento.");
+  }, [fail]);
+
+  /** Totais por projeto e por categoria. */
+  const totals = useMemo(() => {
+    const byProject = new Map<string, { budget: number; done: number; planned: number }>();
+    const byLine = new Map<string, { done: number; planned: number }>();
+    for (const p of projects) byProject.set(p.id, { budget: 0, done: 0, planned: 0 });
+    for (const l of lines) { const t = byProject.get(l.project_id); if (t) t.budget += l.amount; }
+    for (const e of expenses) {
+      const t = byProject.get(e.project_id);
+      const k = byLine.get(e.line_id) ?? { done: 0, planned: 0 };
+      if (e.status === "realizado") { k.done += e.amount; if (t) t.done += e.amount; } else { k.planned += e.amount; if (t) t.planned += e.amount; }
+      byLine.set(e.line_id, k);
+    }
+    return { byProject, byLine };
+  }, [projects, lines, expenses]);
+
+  return { lines, expenses, loading, totals, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
+}

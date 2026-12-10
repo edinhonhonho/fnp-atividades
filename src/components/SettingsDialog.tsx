@@ -12,7 +12,7 @@ const ROLE_HELP: Record<Role, string> = {
   admin: "Visão geral da equipe e, além disso, define a função de cada pessoa.",
 };
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ onClose, onProjects }: { onClose: () => void; onProjects: () => void }) {
   const { me, profiles, updateProfile } = useWorkspace();
   const isAdmin = !me || me.role === "admin";
   const team = [...profiles].filter((p) => p.active).sort((a, b) => displayName(a).localeCompare(displayName(b), "pt-BR"));
@@ -27,6 +27,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <div className="dlg-body">
           <div className="set-sec">Sua função</div>
           <p className="set-me"><b>{ROLE_LABEL[me?.role ?? "membro"]}</b><br /><span className="muted">{ROLE_HELP[me?.role ?? "membro"]}</span></p>
+
+          {me?.role !== "membro" && (
+            <>
+              <div className="set-sec">Projetos</div>
+              <p className="muted set-note">Crie, renomeie, mude a cor ou arquive os projetos da gerência. Eles servem de filtro nas atividades e de base para as finanças.</p>
+              <button className="btn-new" style={{ position: "static" }} onClick={onProjects}>Gerenciar projetos</button>
+            </>
+          )}
 
           {isAdmin ? (
             <>

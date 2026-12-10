@@ -58,3 +58,24 @@ export const STATUSES: { key: Status; label: string; color: string; bg: string; 
 /** Paleta de projetos derivada do MIV FNP, validada para daltonismo (ordem fixa). */
 export const PROJECT_COLORS = ["#2563b0", "#e0a213", "#1c8846", "#8a5cc2", "#d1495b", "#0f9fb0", "#a8702a"];
 export const UNALLOCATED = "#d5dae2";
+
+export interface BudgetLine {
+  id: string;
+  project_id: string;
+  category: string;
+  amount: number;
+  position: number;
+}
+
+export type ExpenseStatus = "realizado" | "planejado";
+
+export interface Expense {
+  id: string;
+  project_id: string;
+  line_id: string;
+  description: string;
+  amount: number;
+  date: string | null;
+  status: ExpenseStatus;
+  notes: string;
+}

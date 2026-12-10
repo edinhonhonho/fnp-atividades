@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Settings2, Table2, TrafficCone, User, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, User, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
@@ -17,6 +17,7 @@ import { TableView } from "./views/TableView";
 import { BoardView } from "./views/BoardView";
 import { TimelineView } from "./views/TimelineView";
 import { ManagerView } from "./views/ManagerView";
+import { FinanceView } from "./views/FinanceView";
 
 const VIEWS = [
   { key: "tabela", label: "Tabela", icon: Table2 },
@@ -24,7 +25,7 @@ const VIEWS = [
   { key: "linha-do-tempo", label: "Linha do tempo", icon: GanttChartSquare },
   { key: "gestao", label: "Gestão", icon: BarChart3 },
 ] as const;
-type ViewKey = (typeof VIEWS)[number]["key"];
+type ViewKey = (typeof VIEWS)[number]["key"] | "financas";
 
 // ============================================================ auth
 export default function App() {
@@ -92,18 +93,18 @@ export default function App() {
 
 function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => void }) {
   const { area, view } = useParams();
-  if (!AREAS.some((a) => a.key === area) || !VIEWS.some((v) => v.key === view)) return <Navigate to="/mobilidade/tabela" replace />;
+  if (!AREAS.some((a) => a.key === area) || !(VIEWS.some((v) => v.key === view) || view === "financas")) return <Navigate to="/mobilidade/tabela" replace />;
   return (
     <WorkspaceProvider area={area as Area} me={me} toast={toast}>
-      <Shell view={view as ViewKey} />
+      <Shell view={view as ViewKey} toast={toast} />
     </WorkspaceProvider>
   );
 }
 
 // ============================================================ layout
-function Shell({ view }: { view: ViewKey }) {
+function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const ws = useWorkspace();
-  const { area, me, tasks, projects, profileById, loading, error, createTask, seeAll } = ws;
+  const { area, me, tasks, profileById, loading, error, createTask, seeAll } = ws;
   const [quick, setQuick] = useState(false);
   const nav = useNavigate();
   const [open, setOpen] = useState<string | null>(null);
@@ -127,7 +128,8 @@ function Shell({ view }: { view: ViewKey }) {
   useEffect(() => { setProject(null); setOpen(null); }, [area]);
 
   const areaInfo = AREAS.find((a) => a.key === area)!;
-  const v = VIEWS.find((x) => x.key === view)!;
+  const isFin = view === "financas";
+  const v = VIEWS.find((x) => x.key === view) ?? { key: "financas", label: "Finanças" };
   const isMgr = view === "gestao";
 
   const visible = useMemo(() => {
@@ -169,7 +171,7 @@ function Shell({ view }: { view: ViewKey }) {
             </NavLink>
           ))}
 
-          <div className="side-label">Visões</div>
+          <div className="side-label">Atividades</div>
           {VIEWS.map((x) => (
             <NavLink key={x.key} to={`/${area}/${x.key}`} className={`nav${x.key === view ? " on" : ""}`}>
               <x.icon />
@@ -182,21 +184,15 @@ function Shell({ view }: { view: ViewKey }) {
             <span className="count">{mineOpen || ""}</span>
           </button>}
 
-          <div className="side-label">
-            Projetos
-            <button title="Gerenciar projetos" onClick={() => setShowProjects(true)}><Settings2 size={14} /></button>
-          </div>
-          {projects.filter((p) => !p.archived).map((p) => (
-            <button key={p.id} className={`nav${project === p.id ? " on" : ""}`} onClick={() => setProject(project === p.id ? null : p.id)}>
-              <span className="dot" style={{ background: p.color, width: 10, height: 10, margin: "0 3px" }} />
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-              <span className="count">{tasks.filter((t) => t.project_id === p.id && t.status !== "done").length || ""}</span>
-            </button>
-          ))}
-          <button className="nav" onClick={() => setShowProjects(true)} style={{ color: "var(--ink-3)" }}>
-            <Plus />
-            Novo projeto
-          </button>
+          {seeAll && (
+            <>
+              <div className="side-label">Finanças</div>
+              <NavLink to={`/${area}/financas`} className={`nav${isFin ? " on" : ""}`}>
+                <Wallet />
+                Orçamento por projeto
+              </NavLink>
+            </>
+          )}
         </div>
         <div className="side-foot">
           <div className="user">
@@ -224,11 +220,11 @@ function Shell({ view }: { view: ViewKey }) {
           <div className="page-head">
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
             <p className="page-sub">
-              {isMgr ? (seeAll ? "Onde cada pessoa da equipe está alocando seu tempo." : "Como você está alocando o seu tempo.") : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
+              {isFin ? "Orçamento de cada projeto: quanto já foi gasto e quanto está planejado, por categoria." : isMgr ? (seeAll ? "Onde cada pessoa da equipe está alocando seu tempo." : "Como você está alocando o seu tempo.") : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
             </p>
           </div>
 
-          <div className="dbbar">
+          {!isFin && <div className="dbbar">
             {VIEWS.map((x) => (
               <NavLink key={x.key} to={`/${area}/${x.key}`} className={`vtab${x.key === view ? " on" : ""}`}>
                 <x.icon />
@@ -242,9 +238,9 @@ function Shell({ view }: { view: ViewKey }) {
                 <button className="btn-new" onClick={newTask}><Plus />Nova</button>
               </>
             )}
-          </div>
+          </div>}
 
-          {!isMgr && (
+          {!isMgr && !isFin && (
             <div className="filters">
               <FilterProject value={project} onChange={setProject} />
               {seeAll && <FilterPerson value={person} onChange={setPerson} />}
@@ -263,6 +259,8 @@ function Shell({ view }: { view: ViewKey }) {
             {error && <div className="err-banner">{error}</div>}
             {loading ? (
               <div className="skeleton">{Array.from({ length: 6 }, (_, i) => <div key={i} />)}</div>
+            ) : isFin ? (
+              seeAll ? <FinanceView onManageProjects={() => setShowProjects(true)} toast={toast} /> : <Navigate to={`/${area}/tabela`} replace />
             ) : view === "tabela" ? (
               <TableView tasks={visible} onOpen={setOpen} />
             ) : view === "quadro" ? (
@@ -278,7 +276,7 @@ function Shell({ view }: { view: ViewKey }) {
 
       {quick && <QuickSearch onPick={setOpen} onClose={() => setQuick(false)} />}
       {open && <TaskPeek id={open} onClose={closePeek} onOpen={setOpen} />}
-      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} onProjects={() => { setShowSettings(false); setShowProjects(true); }} />}
       {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
       {/* força re-render de nomes quando perfis chegam */}
       <span hidden>{profileById.size}</span>
