@@ -4,6 +4,7 @@ import { useWorkspace } from "../lib/store";
 import { brl, parseMoney, useFinance } from "../lib/finance";
 import { fmtShort, toISO, todayT } from "../lib/dates";
 import type { Expense, ExpenseStatus } from "../lib/types";
+import { MARCA_EXEMPLO } from "../lib/exemplos";
 import "./finance.css";
 
 function Money({ value, onCommit, className = "" }: { value: number; onCommit: (n: number) => void; className?: string }) {
@@ -63,6 +64,10 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
         </button>
       ))}
       <button className="more" onClick={onManageProjects}><Plus size={13} /> Projetos</button>
+      <span className="grow" />
+      {F.expenses.some((e) => e.notes === MARCA_EXEMPLO)
+        ? <button className="more" onClick={() => { if (confirm("Remover os lançamentos e categorias de exemplo? O que você cadastrou não é afetado.")) void F.clearExamples(); }}>Remover exemplos</button>
+        : <button className="more" onClick={() => void F.seedExamples()}>Carregar dados de exemplo</button>}
     </div>
   );
 

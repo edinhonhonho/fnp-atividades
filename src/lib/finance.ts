@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEMO, supabase } from "./supabase";
 import { DAY, toISO, todayT } from "./dates";
 import type { BudgetLine, Expense, Project } from "./types";
+import { MARCA_EXEMPLO } from "./exemplos";
+
+const CATEGORIAS_EXEMPLO = ["Pessoal", "Viagens e eventos", "Serviços de terceiros", "Comunicação"];
 
 export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const brlShort = (n: number) =>
@@ -16,7 +19,7 @@ export function parseMoney(s: string): number {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 }
 
-const demoFinance = (projects: Project[]) => {
+const demoFinance = (projects: Project[], real = false) => {
   const lines: BudgetLine[] = [];
   const expenses: Expense[] = [];
   const d = (n: number) => toISO(todayT() + n * DAY);
@@ -29,10 +32,10 @@ const demoFinance = (projects: Project[]) => {
   projects.filter((p) => !p.archived).forEach((p, pi) => {
     const total = [480_000, 250_000, 360_000, 180_000, 120_000, 90_000, 150_000][pi % 7]!;
     modelo.forEach(([cat, share, ex], i) => {
-      const id = `bl-${p.id}-${i}`;
+      const id = real ? crypto.randomUUID() : `bl-${p.id}-${i}`;
       lines.push({ id, project_id: p.id, category: cat, amount: Math.round(total * share), position: i });
       ex.forEach(([desc, v, off, status], j) =>
-        expenses.push({ id: `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: "" }),
+        expenses.push({ id: real ? crypto.randomUUID() : `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: MARCA_EXEMPLO }),
       );
     });
   });
@@ -113,6 +116,34 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     if (error) fail("Não foi possível excluir o lançamento.");
   }, [fail]);
 
+  /** Cria categorias e lançamentos de exemplo nos projetos que ainda não têm orçamento. */
+  const seedExamples = useCallback(async () => {
+    const vazios = projects.filter((p) => !lines.some((l) => l.project_id === p.id));
+    if (!vazios.length) { fail("Todos os projetos já têm orçamento. Os exemplos entram só em projetos sem categorias."); return; }
+    const d = demoFinance(vazios, true);
+    if (!DEMO) {
+      const a = await supabase!.from("budget_lines").insert(d.lines);
+      if (a.error) { fail("Não foi possível criar os exemplos. A migração 0008 foi executada?"); return; }
+      const b = await supabase!.from("expenses").insert(d.expenses);
+      if (b.error) { await supabase!.from("budget_lines").delete().in("id", d.lines.map((l) => l.id)); fail("Não foi possível criar os lançamentos de exemplo."); return; }
+    }
+    setLines((l) => [...l, ...d.lines]);
+    setExpenses((l) => [...l, ...d.expenses]);
+  }, [projects, lines, fail]);
+
+  /** Remove os lançamentos de exemplo e as categorias de exemplo que ficaram vazias. */
+  const clearExamples = useCallback(async () => {
+    const exIds = expenses.filter((e) => e.notes === MARCA_EXEMPLO).map((e) => e.id);
+    const restantes = expenses.filter((e) => e.notes !== MARCA_EXEMPLO);
+    const lineIds = lines.filter((l) => CATEGORIAS_EXEMPLO.includes(l.category) && !restantes.some((e) => e.line_id === l.id)).map((l) => l.id);
+    if (!DEMO) {
+      if (exIds.length) { const a = await supabase!.from("expenses").delete().in("id", exIds); if (a.error) { fail("Não foi possível remover os lançamentos de exemplo."); return; } }
+      if (lineIds.length) { const b = await supabase!.from("budget_lines").delete().in("id", lineIds); if (b.error) { fail("Não foi possível remover as categorias de exemplo."); return; } }
+    }
+    setExpenses(restantes);
+    setLines((l) => l.filter((x) => !lineIds.includes(x.id)));
+  }, [expenses, lines, fail]);
+
   /** Totais por projeto e por categoria. */
   const totals = useMemo(() => {
     const byProject = new Map<string, { budget: number; done: number; planned: number }>();
@@ -128,5 +159,5 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     return { byProject, byLine };
   }, [projects, lines, expenses]);
 
-  return { lines, expenses, loading, totals, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
+  return { lines, expenses, loading, totals, seedExamples, clearExamples, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
 }

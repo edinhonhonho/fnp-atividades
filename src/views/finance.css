@@ -57,3 +57,4 @@
 .flegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .flegend i.free { background: #e9edf2; }
 @media (max-width: 900px) { .fstats { grid-template-columns: repeat(2, 1fr); } .ftbl { display: block; overflow-x: auto; } }
+.ftabs .grow { flex: 1; }
