@@ -51,4 +51,4 @@
 
 /* coluna Responsável sem linha divisória à direita */
 .dbt.who-first th:nth-child(2), .dbt.who-first td:nth-child(2) { border-left: 0; }
-.dbt.who-first td:first-child .cell-btn { padding: 0 6px; justify-content: flex-start; }
+.dbt.who-first td:first-child .cell-btn { padding: 0 6px; justify-content: flex-end; }

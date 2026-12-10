@@ -460,4 +460,4 @@
 @keyframes finflash { 0%, 55% { background: #fff6d6; } 100% { background: transparent; } }
 
 .fin .dbt.who-first th:nth-child(2), .fin .dbt.who-first td:nth-child(2) { border-left: 0; }
-.fin .dbt.who-first td:first-child .cell-btn { padding: 0 6px; justify-content: flex-start; }
+.fin .dbt.who-first td:first-child .cell-btn { padding: 0 6px; justify-content: flex-end; }
