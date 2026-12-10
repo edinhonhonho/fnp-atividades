@@ -42,7 +42,7 @@ export function PersonLabel({ id, size = 22, short }: { id: string | null; size?
 /** Largura da coluna Responsável para o maior número de pessoas (fotos sobrepostas, até 4 + "+n"). */
 export const whoColWidth = (maxPessoas: number) => {
   const n = Math.min(Math.max(maxPessoas, 1), 5);
-  return 16 + 28 + (n - 1) * 21; // padding do botão (8+8) + fotos sobrepostas
+  return 12 + 28 + (n - 1) * 21; // padding do botão (6+6) + fotos sobrepostas
 };
 
 /** Fotos dos responsáveis, sobrepostas (sem nomes). */
