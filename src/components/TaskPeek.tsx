@@ -32,9 +32,9 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
     const v = novo.trim();
     if (!v) return;
     setNovo("");
-    await createTask({ title: v, parent_id: t.id, assignee_id: seeAll ? t.assignee_id : me?.id ?? null });
+    await createTask({ title: v, parent_id: t.id, assignee_ids: seeAll ? t.assignee_ids : me ? [me.id] : [] });
   };
-  const canDelete = !me || t.created_by === me.id || t.assignee_id === me.id || me.role !== "membro";
+  const canDelete = !me || t.created_by === me.id || t.assignee_ids.includes(me.id) || me.role !== "membro";
 
   return (
     <>
@@ -82,7 +82,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
                 <button key={k.id} className="subrow" onClick={() => onOpen(k.id)}>
                   <span className="sdot" style={{ background: st.color }} title={st.label} />
                   <span className={`snm${k.status === "done" ? " done" : ""}`}>{k.title || "Sem título"}</span>
-                  {seeAll && <span className="muted">{displayName(profileById.get(k.assignee_id ?? "")).split(" ")[0]}</span>}
+                  {seeAll && <span className="muted">{k.assignee_ids.map((id) => displayName(profileById.get(id)).split(" ")[0]).join(", ")}</span>}
                 </button>
               );
             })}

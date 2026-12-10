@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DEMO, supabase } from "./supabase";
-import type { Area, Profile, Project, Task } from "./types";
+import { assigneesOf, normTask, type Area, type Profile, type Project, type Task } from "./types";
 import { demoData } from "./demo";
 import { DAY, toISO, todayT } from "./dates";
 import { EXEMPLOS, MARCA_EXEMPLO, SUBEXEMPLOS } from "./exemplos";
@@ -59,7 +59,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
   const seeAll = !me || me.role !== "membro";
   const meRef = useRef(me);
   meRef.current = me;
-  const mine = (t: Task) => { const m = meRef.current; return !m || m.role !== "membro" || t.assignee_id === m.id || t.created_by === m.id; };
+  const mine = (t: Task) => { const m = meRef.current; return !m || m.role !== "membro" || assigneesOf(t).includes(m.id) || t.created_by === m.id; };
 
   // ---------- load + realtime ----------
   useEffect(() => {
@@ -84,7 +84,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       if (!alive) return;
       const err = t.error || p.error || u.error;
       if (err) setError("Não foi possível carregar os dados. Verifique sua conexão e recarregue a página.");
-      setTasks(((t.data as Task[]) ?? []).filter(mine));
+      setTasks(((t.data as Task[]) ?? []).map(normTask).filter(mine));
       setProjects((p.data as Project[]) ?? []);
       setProfiles((u.data as Profile[]) ?? []);
       setLoading(false);
@@ -94,7 +94,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       .channel(`ws-${area}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tasks", filter: `area=eq.${area}` }, (e) => {
         if (e.eventType === "DELETE") setTasks((l) => l.filter((x) => x.id !== (e.old as Task).id));
-        else if (mine(e.new as Task)) setTasks((l) => upsert(l, e.new as Task));
+        else if (mine(normTask(e.new as Task))) setTasks((l) => upsert(l, normTask(e.new as Task)));
         else setTasks((l) => l.filter((x) => x.id !== (e.new as Task).id)); // deixou de ser sua
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "projects", filter: `area=eq.${area}` }, (e) => {
@@ -146,6 +146,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         parent_id: null,
         project_id: null,
         assignee_id: me?.id ?? null,
+        assignee_ids: [],
         start_date: null,
         end_date: null,
         due_date: null,
@@ -157,6 +158,8 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         updated_at: now,
         ...t,
       };
+      row.assignee_ids = t.assignee_ids ?? (row.assignee_id ? [row.assignee_id] : []);
+      row.assignee_id = row.assignee_ids[0] ?? null;
       // subatividade herda o projeto da mãe
       if (row.parent_id && t.project_id === undefined) row.project_id = tasksRef.current.find((x) => x.id === row.parent_id)?.project_id ?? null;
       setTasks((l) => [...l, row]);
@@ -166,6 +169,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       void created_at; void updated_at; void updated_by;
       const body: Partial<typeof insert> = { ...insert };
       if (body.parent_id == null) delete body.parent_id; // funciona mesmo antes da migração 0005
+      if ((body.assignee_ids?.length ?? 0) <= 1) delete body.assignee_ids; // antes da migração 0012 a coluna não existe
       const { error } = await supabase!.from("tasks").insert(body);
       if (error) {
         setTasks((l) => l.filter((x) => x.id !== row.id));
@@ -182,6 +186,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
     async (id: string, patch: Partial<Task>) => {
       // Ao mudar o status, preenche com a data de hoje o que ainda estiver vazio.
       const atual = tasksRef.current.find((x) => x.id === id);
+      if (patch.assignee_id !== undefined && !patch.assignee_ids) patch = { ...patch, assignee_ids: patch.assignee_id ? [patch.assignee_id] : [] };
       if (atual && patch.status && patch.status !== atual.status) {
         const hoje = toISO(todayT());
         patch = { ...patch };
@@ -201,7 +206,12 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         applyRollup(rollup(next, atual.parent_id, autoStatusOn(), toISO(todayT())));
       }
       if (DEMO) return;
-      const { error } = await supabase!.from("tasks").update(patch).eq("id", id);
+      const envio: Partial<Task> = { ...patch };
+      if (patch.assignee_ids) {
+        envio.assignee_id = patch.assignee_ids[0] ?? null;
+        if (patch.assignee_ids.length <= 1 && (atual?.assignee_ids.length ?? 0) <= 1) delete envio.assignee_ids; // funciona antes da migração 0012
+      }
+      const { error } = await supabase!.from("tasks").update(envio).eq("id", id);
       if (error) {
         if (prev) setTasks((l) => upsert(l, prev!));
         fail("Não foi possível salvar a alteração.", error);
@@ -227,6 +237,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       parent_id: null,
       project_id: projects.find((p) => p.name === e.projeto)?.id ?? null,
       assignee_id: lista[e.pessoa % lista.length]!.id,
+      assignee_ids: [lista[e.pessoa % lista.length]!.id],
       start_date: toISO(m0 + e.ini * DAY),
       end_date: toISO(m0 + e.fim * DAY),
       due_date: toISO(m0 + e.prazo * DAY),
@@ -247,6 +258,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         status: e.status,
         parent_id: mae.id,
         assignee_id: lista[e.pessoa % lista.length]!.id,
+        assignee_ids: [lista[e.pessoa % lista.length]!.id],
         start_date: toISO(m0 + e.ini * DAY),
         end_date: toISO(m0 + e.fim * DAY),
         due_date: toISO(m0 + e.prazo * DAY),

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, User, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
@@ -123,7 +123,9 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   }, [toggleSide]);
   const [q, setQ] = useState("");
   const [project, setProject] = useState<string | null>(null);
-  const [person, setPerson] = useState<string | null>(null);
+  const [person, setPerson] = useState<string | null>(() => (seeAll && me ? me.id : null));
+  const personInit = useRef(!!(seeAll && me));
+  useEffect(() => { if (!personInit.current && seeAll && me) { personInit.current = true; setPerson(me.id); } }, [seeAll, me]);
   const [hideDone, setHideDone] = useState(() => localStorage.getItem("f.hideDone") === "1");
   useEffect(() => localStorage.setItem("f.hideDone", hideDone ? "1" : "0"), [hideDone]);
   useEffect(() => { setProject(null); setOpen(null); }, [area]);
@@ -137,7 +139,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
     const s = q.trim().toLowerCase();
     return tasks.filter((t) =>
       (!project || t.project_id === project) &&
-      (!person || t.assignee_id === person) &&
+      (!person || t.assignee_ids.includes(person)) &&
       (!hideDone || view === "quadro" || isMgr || t.status !== "done") &&
       (!s || `${t.title} ${t.description} ${t.notes}`.toLowerCase().includes(s)),
     );
@@ -149,8 +151,6 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   };
   const closePeek = useCallback(() => setOpen(null), []);
   const signOut = () => supabase?.auth.signOut();
-
-  const mineOpen = tasks.filter((t) => t.assignee_id === me?.id && t.status !== "done").length;
 
   return (
     <div className={`shell${sideOpen ? "" : " collapsed"}`}>
@@ -184,11 +184,6 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
               {x.key === "gestao" && !seeAll ? "Minha alocação" : x.label}
             </NavLink>
           ))}
-          {seeAll && <button className={`nav${person === me?.id ? " on" : ""}`} onClick={() => { setPerson(person === me?.id ? null : me?.id ?? null); if (isMgr) nav(`/${area}/tabela`); }}>
-            <User />
-            Minhas atividades
-            <span className="count">{mineOpen || ""}</span>
-          </button>}
 
           {seeAll && (
             <>
@@ -319,7 +314,7 @@ function FilterPerson({ value, onChange }: { value: string | null; onChange: (v:
   const { profiles, profileById, me, tasks } = useWorkspace();
   const pop = usePop();
   const p = value ? profileById.get(value) : null;
-  const people = profiles.filter((x) => x.id === me?.id || tasks.some((t) => t.assignee_id === x.id)).sort((a, b) => displayName(a).localeCompare(displayName(b)));
+  const people = profiles.filter((x) => x.id === me?.id || tasks.some((t) => t.assignee_ids.includes(x.id))).sort((a, b) => displayName(a).localeCompare(displayName(b)));
   return (
     <>
       <button className={`fchip${p ? " on" : ""}`} onClick={pop.open}>

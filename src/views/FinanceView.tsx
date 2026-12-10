@@ -37,8 +37,8 @@ function ordenar<T>(rows: T[], get: (r: T) => string | number, dir: Dir, ativo =
 }
 const Cols = ({ cw, keys }: { cw: ColWidths; keys: string[] }) => <colgroup>{keys.map((k) => <col key={k} style={{ width: cw.w[k] }} />)}</colgroup>;
 const larguras = (keys: string[], ws: number[]) => Object.fromEntries(keys.map((k, i) => [k, ws[i]!]));
-const K_LAN = ["urg", "date", "description", "cat", "who", "amount", "status", "obs", "x"];
-const D_LAN = larguras(K_LAN, [100, 100, 200, 150, 120, 120, 170, 200, 40]);
+const K_LAN = ["who", "urg", "date", "description", "cat", "amount", "status", "obs", "x"];
+const D_LAN = larguras(K_LAN, [120, 100, 100, 200, 150, 120, 170, 200, 40]);
 
 // ------------------------------------------------------------------ componentes
 function Money({ value, onCommit, className = "money-in" }: { value: number; onCommit: (n: number) => void; className?: string }) {
@@ -411,11 +411,11 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
             <Cols cw={cwL} keys={K_LAN} />
             <thead>
               <tr>
+                <LTh label="Responsável" k="who" icon={<Users size={13} />} st={sL} cw={cwL} />
                 <LTh label="Urgência" k="urg" icon={<Flag size={13} />} st={sL} cw={cwL} />
                 <LTh label="Prazo" k="date" icon={<Calendar size={13} />} st={sL} cw={cwL} />
                 <LTh label="Descrição" k="description" icon={<Type size={13} />} st={sL} cw={cwL} />
                 <LTh label="Categoria" k="cat" icon={<Tag size={13} />} st={sL} cw={cwL} />
-                <LTh label="Responsável" k="who" icon={<Users size={13} />} st={sL} cw={cwL} />
                 <LTh label="Valor" k="amount" icon={<Banknote size={13} />} st={sL} cw={cwL} right />
                 <LTh label="Situação" k="status" icon={<CircleDot size={13} />} st={sL} cw={cwL} />
                 <LTh label="Observações" k="obs" icon={<FileText size={13} />} st={sL} cw={cwL} />
@@ -622,6 +622,7 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
   const tone = d === null ? undefined : d < 0 ? "venc" : d <= JANELA_PRAZO ? "prox" : undefined;
   return (
     <tr data-lid={e.id}>
+      <td><WhoPicker ids={e.assignee_ids} onChange={(ids) => onChange({ assignee_ids: ids })} /></td>
       <td><UrgPicker value={e.urgency} onPick={(u) => onChange({ urgency: u })} /></td>
       <td><DateCell value={e.date} tone={tone} onPick={(x) => onChange({ date: x })} /></td>
       <td><input className="desc-in" defaultValue={e.description} key={e.description} onBlur={(ev) => ev.target.value !== e.description && onChange({ description: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>
@@ -629,7 +630,6 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
         <CatPicker linhas={cats} cor={cor} value={e.line_id} onPick={(id) => id && onChange({ line_id: id })} onCreate={onCreate}
           trigger={(open) => <button className="cell-btn" onClick={open}>{cat ? <CatPill nome={cat.category} cor={cor(cat.id)} /> : <span className="muted ph">Vazio</span>}</button>} />
       </td>
-      <td><WhoPicker ids={e.assignee_ids} onChange={(ids) => onChange({ assignee_ids: ids })} /></td>
       <td className="r"><Money className="money-in" value={e.amount} onCommit={(n) => onChange({ amount: n })} /></td>
       <td><SitPicker value={e.status} onPick={(st) => onChange({ status: st })} /></td>
       <td><input className="desc-in obs-in" defaultValue={e.remarks} key={e.remarks} onBlur={(ev) => ev.target.value !== e.remarks && onChange({ remarks: ev.target.value })} onKeyDown={(ev) => ev.key === "Enter" && (ev.target as HTMLInputElement).blur()} /></td>

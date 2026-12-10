@@ -163,3 +163,8 @@ th:hover > .rz::after, .rz:active::after { background: #b8c4d4; }
 .nav.gsearch { margin: 4px 0 2px; border: 1px solid var(--line); background: #fff; color: var(--ink-3); }
 .nav.gsearch:hover { background: var(--hover); }
 .nav.gsearch .kbd { margin-left: auto; cursor: pointer; }
+
+.pstack { display: inline-flex; align-items: center; }
+.pstack .av { border: 2px solid #fff; box-sizing: content-box; }
+.pstack .av + .av { margin-left: -7px; }
+.pstack .av.more-n { display: grid; place-items: center; background: #e3e8ee; color: var(--ink-2); font-size: 10px; font-weight: 700; border-radius: 50%; }

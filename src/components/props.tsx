@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useWorkspace } from "../lib/store";
 import { fmtShort, isLate } from "../lib/dates";
 import type { Task } from "../lib/types";
-import { DateMenu, PersonLabel, PersonMenu, Popover, ProjectMenu, ProjectTag, StatusMenu, StatusPill, usePop } from "./ui";
+import { DateMenu, PeopleMenu, PeopleStack, Popover, ProjectMenu, ProjectTag, StatusMenu, StatusPill, usePop } from "./ui";
 
 export type DateField = "start_date" | "end_date" | "due_date";
 
@@ -23,8 +23,8 @@ export function PropValue({ task, field, className = "cell-btn" }: { task: Task;
     view = <ProjectTag id={task.project_id} />;
     menu = <ProjectMenu value={task.project_id} onPick={(id) => set({ project_id: id })} />;
   } else if (field === "assignee_id") {
-    view = <PersonLabel id={task.assignee_id} />;
-    menu = <PersonMenu value={task.assignee_id} onPick={(id) => set({ assignee_id: id })} />;
+    view = <PeopleStack ids={task.assignee_ids} />;
+    menu = <PeopleMenu ids={task.assignee_ids} onChange={(ids) => void updateTask(task.id, { assignee_ids: ids })} />;
   } else {
     const v = task[field];
     const late = field === "due_date" && isLate(v, task.status);

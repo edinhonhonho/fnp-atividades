@@ -19,11 +19,11 @@ export function QuickSearch({ onPick, onFin, onClose }: { onPick: (id: string) =
   const list = useRef<HTMLDivElement>(null);
 
   const results = useMemo(() => {
-    const base = tasks.filter((t) => team || !me || t.assignee_id === me.id || (!seeAll && t.created_by === me.id));
+    const base = tasks.filter((t) => team || !me || t.assignee_ids.includes(me.id) || (!seeAll && t.created_by === me.id));
     const terms = norm(q).split(/\s+/).filter(Boolean);
     const hit = base
       .map((t) => {
-        const hay = norm(`${t.title} ${projectById.get(t.project_id ?? "")?.name ?? ""} ${displayName(profileById.get(t.assignee_id ?? ""))} ${t.description} ${t.notes}`);
+        const hay = norm(`${t.title} ${projectById.get(t.project_id ?? "")?.name ?? ""} ${t.assignee_ids.map((id) => displayName(profileById.get(id))).join(" ")} ${t.description} ${t.notes}`);
         const title = norm(t.title);
         if (!terms.every((x) => hay.includes(x))) return null;
         return { t, score: (terms.every((x) => title.includes(x)) ? 0 : 1) + (t.status === "done" ? 2 : 0) };
@@ -93,7 +93,7 @@ export function QuickSearch({ onPick, onFin, onClose }: { onPick: (id: string) =
                   {pai && <small>em {pai.title || "Sem título"}</small>}
                 </span>
                 {p && <span className="qs-p"><i style={{ background: p.color }} />{p.name}</span>}
-                {team && <span className="muted qs-w">{displayName(profileById.get(t.assignee_id ?? "")).split(" ")[0]}</span>}
+                {team && <span className="muted qs-w">{t.assignee_ids.map((id) => displayName(profileById.get(id)).split(" ")[0]).join(", ")}</span>}
               </button>
             );
           })}

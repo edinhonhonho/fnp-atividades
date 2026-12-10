@@ -45,6 +45,7 @@ export function demoData() {
     parent_id: null,
     project_id: project,
     assignee_id: who,
+    assignee_ids: who ? [who] : [],
     start_date: d(s),
     end_date: d(e),
     due_date: due == null ? null : d(due),

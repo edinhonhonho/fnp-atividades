@@ -39,6 +39,43 @@ export function PersonLabel({ id, size = 22, short }: { id: string | null; size?
   );
 }
 
+/** Fotos dos responsáveis, sobrepostas (sem nomes). */
+export function PeopleStack({ ids, size = 24, max = 4 }: { ids: string[]; size?: number; max?: number }) {
+  const { profileById } = useWorkspace();
+  const nomes = ids.map((id) => displayName(profileById.get(id))).join(", ");
+  if (!ids.length) return <span className="muted ph">Vazio</span>;
+  return (
+    <span className="pstack" title={nomes}>
+      {ids.slice(0, max).map((id) => <Avatar key={id} p={profileById.get(id)} size={size} />)}
+      {ids.length > max && <span className="av more-n" style={{ width: size, height: size }}>+{ids.length - max}</span>}
+    </span>
+  );
+}
+
+/** Seleção de vários responsáveis (o popover continua aberto). */
+export function PeopleMenu({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+  const { profiles, me } = useWorkspace();
+  const [q, setQ] = useState("");
+  const list = profiles
+    .filter((p) => p.active && (displayName(p) + " " + p.email).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (a.id === me?.id ? -1 : b.id === me?.id ? 1 : displayName(a).localeCompare(displayName(b), "pt-BR")));
+  const alterna = (id: string) => onChange(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  return (
+    <>
+      <input className="q" autoFocus placeholder="Buscar pessoa…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {list.map((p) => (
+        <button key={p.id} className="opt" onClick={() => alterna(p.id)}>
+          <Avatar p={p} />
+          <span>{displayName(p)}{p.id === me?.id && <span className="muted"> (você)</span>}</span>
+          {ids.includes(p.id) && <Check className="ck" />}
+        </button>
+      ))}
+      {!list.length && <div className="pop-label">Ninguém encontrado. A pessoa precisa entrar uma vez com a conta da FNP.</div>}
+      {ids.length > 0 && (<><hr /><button className="opt muted" onClick={() => onChange([])}><X size={15} /> Sem responsável</button></>)}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- Tags
 const soft = (hex: string, a = 0.14) => {
   const n = parseInt(hex.slice(1), 16);

@@ -11,10 +11,10 @@ import "./table.css";
 
 type Key = "title" | "status" | "project_id" | "assignee_id" | "start_date" | "end_date" | "due_date" | "hours_spent";
 const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
+  { k: "assignee_id", l: "Responsável", icon: User, w: 130 },
   { k: "title", l: "Atividade", icon: Type, w: 360 },
   { k: "status", l: "Status", icon: CircleDot, w: 150 },
   { k: "project_id", l: "Projeto", icon: Tag, w: 170 },
-  { k: "assignee_id", l: "Responsável", icon: User, w: 180 },
   { k: "due_date", l: "Prazo", icon: Flag, w: 112 },
   { k: "start_date", l: "Início", icon: Calendar, w: 104 },
   { k: "end_date", l: "Fim", icon: Calendar, w: 104 },
@@ -96,6 +96,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
     const feitas = folha.filter((x) => x.status === "done").length;
     return (
     <tr key={t.id} className={depth ? "sub" : ""}>
+      {seeAll && <td><PropValue task={t} field="assignee_id" /></td>}
       <td className="c-title">
         <div className="ct" style={{ paddingLeft: depth * 20 }}>
         <span className="tw">
@@ -127,7 +128,6 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
       </td>
       <td><PropValue task={t} field="status" /></td>
       <td><PropValue task={t} field="project_id" /></td>
-      {seeAll && <td><PropValue task={t} field="assignee_id" /></td>}
       <td><PropValue task={t} field="due_date" /></td>
       <td><PropValue task={t} field="start_date" /></td>
       <td><PropValue task={t} field="end_date" /></td>
@@ -214,8 +214,8 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         )}
         <tfoot>
           <tr>
-            <td className="muted">{rows.length} {rows.length === 1 ? "atividade" : "atividades"}</td>
-            <td colSpan={cols.length - 2} />
+            <td className="muted" colSpan={seeAll ? 2 : 1}>{rows.length} {rows.length === 1 ? "atividade" : "atividades"}</td>
+            <td colSpan={cols.length - (seeAll ? 3 : 2)} />
             <td className="sum"><span className="muted">Soma</span> {fmtHours(total)}</td>
             <td />
           </tr>

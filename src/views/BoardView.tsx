@@ -4,7 +4,7 @@ import { useWorkspace } from "../lib/store";
 import { STATUSES, type Status, type Task } from "../lib/types";
 import { leavesUnder, rootsOf } from "../lib/tree";
 import { fmtHours, fmtShort, isLate } from "../lib/dates";
-import { PersonLabel, ProjectTag, StatusPill } from "../components/ui";
+import { PeopleStack, ProjectTag, StatusPill } from "../components/ui";
 import "./board.css";
 
 export function BoardView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
@@ -62,7 +62,7 @@ export function BoardView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
                 <div className="bt">{t.title || <span className="muted">Sem título</span>}</div>
                 <ProjectTag id={t.project_id} />
                 <div className="bmeta">
-                  {seeAll && <PersonLabel id={t.assignee_id} size={20} short />}
+                  {seeAll && <PeopleStack ids={t.assignee_ids} size={20} />}
                   <span className="grow" />
                   {(() => { const f = leavesUnder(t.id, childrenOf); return f.length > 0 && <span className="m" title="Subatividades concluídas"><ListTree size={13} />{f.filter((x) => x.status === "done").length}/{f.length}</span>; })()}
                   {t.hours_spent > 0 && <span className="m"><Clock size={13} />{fmtHours(t.hours_spent)}</span>}

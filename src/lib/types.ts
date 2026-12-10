@@ -32,6 +32,8 @@ export interface Task {
   parent_id: string | null;
   project_id: string | null;
   assignee_id: string | null;
+  /** Todos os responsáveis; assignee_id é sempre o primeiro. */
+  assignee_ids: string[];
   start_date: string | null;
   end_date: string | null;
   due_date: string | null;
@@ -83,3 +85,7 @@ export interface Expense {
   urgency: Urgency | null;
   remarks: string;
 }
+
+/** Responsáveis da atividade (compatível com linhas antigas, sem assignee_ids). */
+export const assigneesOf = (t: Pick<Task, "assignee_id"> & { assignee_ids?: string[] }): string[] => (t.assignee_ids?.length ? t.assignee_ids : t.assignee_id ? [t.assignee_id] : []);
+export const normTask = (t: Task): Task => ({ ...t, assignee_ids: assigneesOf(t) });

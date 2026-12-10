@@ -59,17 +59,18 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   const data = useMemo(() => {
     const per = new Map<string, Map<string, number>>();
     for (const t of tasks) {
-      if (!t.assignee_id || childrenOf.get(t.id)?.length) continue; // mães só somam as filhas: contam as folhas
-      
-      const h = hoursIn(t, a, b);
+      if (!t.assignee_ids.length || childrenOf.get(t.id)?.length) continue; // mães só somam as filhas: contam as folhas
+      const h = hoursIn(t, a, b) / t.assignee_ids.length; // com vários responsáveis, as horas são divididas igualmente
       if (!h) continue;
-      if (!per.has(t.assignee_id)) per.set(t.assignee_id, new Map());
-      const m = per.get(t.assignee_id)!;
-      const k = t.project_id ?? "";
-      m.set(k, (m.get(k) ?? 0) + h);
+      for (const pid of t.assignee_ids) {
+        if (!per.has(pid)) per.set(pid, new Map());
+        const m = per.get(pid)!;
+        const k = t.project_id ?? "";
+        m.set(k, (m.get(k) ?? 0) + h);
+      }
     }
     // inclui quem está na equipe mesmo sem horas
-    for (const p of profiles) if (!per.has(p.id) && tasks.some((t) => t.assignee_id === p.id)) per.set(p.id, new Map());
+    for (const p of profiles) if (!per.has(p.id) && tasks.some((t) => t.assignee_ids.includes(p.id))) per.set(p.id, new Map());
     const order = (id: string) => { const i = projects.findIndex((p) => p.id === id); return i < 0 ? 999 : i; };
     const projIds = [...new Set([...per.values()].flatMap((m) => [...m.keys()]))].sort((x, y) => order(x) - order(y));
     const people = [...per.keys()].sort((x, y) => displayName(profileById.get(x)).localeCompare(displayName(profileById.get(y))));
