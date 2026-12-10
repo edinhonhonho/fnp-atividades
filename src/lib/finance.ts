@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEMO, supabase } from "./supabase";
 import { DAY, toISO, todayT } from "./dates";
-import type { BudgetLine, Expense, ExpenseStatus, Project } from "./types";
+import type { BudgetLine, Expense, ExpenseStatus, Project, Urgency } from "./types";
 import { MARCA_EXEMPLO } from "./exemplos";
 
 export const STATUS_FIN: { key: ExpenseStatus; label: string; color: string }[] = [
   { key: "planejado", label: "Planejado", color: "#eeaf19" },
+  { key: "aguardando", label: "Aguardando parceiros", color: "#8a5cc2" },
   { key: "enviado", label: "Enviado para pagamento", color: "#2563b0" },
-  { key: "atrasado", label: "Pagamento atrasado", color: "#d1495b" },
   { key: "realizado", label: "Realizado", color: "#1c8846" },
 ];
+export const URGENCIAS: { key: Urgency; label: string; color: string; rank: number }[] = [
+  { key: "baixa", label: "Baixa", color: "#6b7a8c", rank: 1 },
+  { key: "media", label: "Média", color: "#2563b0", rank: 2 },
+  { key: "alta", label: "Alta", color: "#e0780f", rank: 3 },
+  { key: "urgente", label: "Urgente", color: "#c23b4e", rank: 4 },
+];
 export type Soma = Record<ExpenseStatus, number>;
-export const somaVazia = (): Soma => ({ planejado: 0, enviado: 0, atrasado: 0, realizado: 0 });
+export const somaVazia = (): Soma => ({ planejado: 0, aguardando: 0, enviado: 0, realizado: 0 });
 /** Tudo que ainda não foi pago, mas já está previsto ou a caminho. */
-export const aPagar = (s: Soma) => s.planejado + s.enviado + s.atrasado;
+export const aPagar = (s: Soma) => s.planejado + s.aguardando + s.enviado;
 
 const CATEGORIAS_EXEMPLO = ["Pessoal", "Viagens e eventos", "Serviços de terceiros", "Comunicação"];
 
@@ -36,7 +42,7 @@ const demoFinance = (projects: Project[], real = false) => {
   const d = (n: number) => toISO(todayT() + n * DAY);
   const modelo: [string, number, [string, number, number, ExpenseStatus][]][] = [
     ["Pessoal", 0.45, [["Bolsas e salários — nov", 0.16, -25, "realizado"], ["Bolsas e salários — dez", 0.16, -2, "enviado"], ["Bolsas e salários — jan", 0.16, 28, "planejado"]]],
-    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"], ["Inscrição em congresso", 0.02, -6, "atrasado"]]],
+    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"], ["Inscrição em congresso", 0.02, -6, "aguardando"]]],
     ["Serviços de terceiros", 0.2, [["Consultoria de dados", 0.1, -8, "realizado"], ["Diagramação do relatório", 0.05, 35, "planejado"]]],
     ["Comunicação", 0.1, [["Impressão de materiais", 0.03, 14, "planejado"]]],
   ];
@@ -46,11 +52,17 @@ const demoFinance = (projects: Project[], real = false) => {
       const id = real ? crypto.randomUUID() : `bl-${p.id}-${i}`;
       lines.push({ id, project_id: p.id, category: cat, amount: Math.round(total * share), position: i });
       ex.forEach(([desc, v, off, status], j) =>
-        expenses.push({ id: real ? crypto.randomUUID() : `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: MARCA_EXEMPLO }),
+        expenses.push({ id: real ? crypto.randomUUID() : `ex-${id}-${j}`, project_id: p.id, line_id: id, description: desc, amount: Math.round(total * v), date: d(off), status, notes: MARCA_EXEMPLO, assignee_ids: [], urgency: real ? null : status === "realizado" ? null : off < 0 ? "urgente" : off < 15 ? "alta" : "media" }),
       );
     });
   });
   return { lines, expenses };
+};
+
+/** Antes da migração 0010 as colunas novas não existem: só as envia quando têm valor. */
+const semVazios = (e: Expense) => {
+  const { assignee_ids, urgency, ...resto } = e;
+  return { ...resto, ...(assignee_ids.length ? { assignee_ids } : {}), ...(urgency ? { urgency } : {}) };
 };
 
 /** Orçamento por categoria e lançamentos (realizados e planejados) dos projetos da gerência. */
@@ -68,12 +80,12 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     const ids = projects.map((p) => p.id);
     void Promise.all([
       supabase!.from("budget_lines").select("*").in("project_id", ids).order("position"),
-      supabase!.from("expenses").select("*").in("project_id", ids).order("date", { ascending: true, nullsFirst: false }),
+      supabase!.from("expenses").select("*").in("project_id", ids).order("created_at", { ascending: true }),
     ]).then(([l, e]) => {
       if (!vivo) return;
       if (l.error || e.error) fail("Não foi possível carregar as finanças. Rode a migração 0008_financas.sql no Supabase.");
       setLines(((l.data ?? []) as BudgetLine[]).map((x) => ({ ...x, amount: +x.amount })));
-      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount })));
+      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null })));
       setLoading(false);
     });
     return () => { vivo = false; };
@@ -108,8 +120,8 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     const row: Expense = { notes: "", ...e, id: crypto.randomUUID() };
     setExpenses((l) => [...l, row]);
     if (DEMO) return row;
-    const { error } = await supabase!.from("expenses").insert(row);
-    if (error) { setExpenses((l) => l.filter((x) => x.id !== row.id)); fail("Não foi possível criar o lançamento."); return null; }
+    const { error } = await supabase!.from("expenses").insert(semVazios(row));
+    if (error) { setExpenses((l) => l.filter((x) => x.id !== row.id)); fail("Não foi possível criar o lançamento. A migração 0010 foi executada?"); return null; }
     return row;
   }, [fail]);
 
@@ -135,7 +147,7 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     if (!DEMO) {
       const a = await supabase!.from("budget_lines").insert(d.lines);
       if (a.error) { fail("Não foi possível criar os exemplos. A migração 0008 foi executada?"); return; }
-      const b = await supabase!.from("expenses").insert(d.expenses);
+      const b = await supabase!.from("expenses").insert(d.expenses.map(semVazios));
       if (b.error) { await supabase!.from("budget_lines").delete().in("id", d.lines.map((l) => l.id)); fail("Não foi possível criar os lançamentos de exemplo."); return; }
     }
     setLines((l) => [...l, ...d.lines]);
