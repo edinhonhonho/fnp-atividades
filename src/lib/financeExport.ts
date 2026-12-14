@@ -1,7 +1,7 @@
 import { STATUS_FIN, URGENCIAS, aPagar, brl, somaVazia, type Soma } from "./finance";
 import type { BudgetLine, Expense, Profile, Project } from "./types";
 
-const soma = (s: Soma) => s.planejado + s.aguardando + s.enviado + s.realizado;
+const soma = (s: Soma) => s.planejado + s.realizado;
 const bd = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
 const nomeStatus = (k: string) => STATUS_FIN.find((s) => s.key === k)?.label ?? k;
 const nomeUrg = (k: string | null) => URGENCIAS.find((u) => u.key === k)?.label ?? "";
@@ -62,7 +62,7 @@ export function csvLancamentos(projetos: Project[], lines: BudgetLine[], expense
 }
 
 export function csvCategorias(projetos: Project[], lines: BudgetLine[], byLine: Map<string, Soma>, nomeArquivo: string) {
-  const linhas: (string | number)[][] = [["Projeto", "Categoria", "Orçado (R$)", "Realizado (R$)", "Planejado (R$)", "Saldo (R$)", "Uso (%)"]];
+  const linhas: (string | number)[][] = [["Projeto", "Categoria", "Orçado (R$)", "Executado (R$)", "Planejado (R$)", "Saldo (R$)", "Uso (%)"]];
   for (const p of projetos) {
     for (const l of lines.filter((x) => x.project_id === p.id)) {
       const k = byLine.get(l.id) ?? somaVazia();
@@ -117,8 +117,8 @@ export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: 
   // ---- cartões de resumo
   const cards: { nome: string; v: number; c: string | null }[] = [
     { nome: "Orçamento", v: budget, c: null },
-    { nome: "Realizado", v: tot.realizado, c: "#1c8846" },
-    { nome: "Planejado", v: tot.planejado + tot.enviado + tot.aguardando, c: "#eeaf19" },
+    { nome: "Executado", v: tot.realizado, c: "#1c8846" },
+    { nome: "Planejado", v: tot.planejado, c: "#eeaf19" },
     { nome: "Não executado", v: budget - soma(tot), c: "#aeb8c4" },
   ];
   const gap = 8, cw = (W - 2 * M - gap * (cards.length - 1)) / cards.length, cy = 104, ch = 64;
@@ -138,7 +138,7 @@ export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: 
   // ---- barra de uso
   const by = cy + ch + 20, bh = 14, base = Math.max(budget, soma(tot), 1), bw = W - 2 * M;
   doc.setFillColor(...LINHA); doc.roundedRect(M, by, bw, bh, bh / 2, bh / 2, "F");
-  const seg: [string, number][] = [["#1c8846", tot.realizado], ["#eeaf19", tot.planejado + tot.enviado + tot.aguardando]];
+  const seg: [string, number][] = [["#1c8846", tot.realizado], ["#eeaf19", tot.planejado]];
   const usados = seg.filter(([, v]) => v > 0);
   let x = M;
   usados.forEach(([c, v], i) => {
@@ -167,7 +167,7 @@ export async function pdfRelatorio({ projeto, lines, expenses }: Dados, byLine: 
     headStyles: { fontSize: 7.5, fontStyle: "bold", textColor: CINZA, cellPadding: { top: 5, bottom: 7, left: 8, right: 8 } },
     footStyles: { fontStyle: "bold", textColor: NAVY, fillColor: FUNDO },
     columnStyles: Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, { halign: "right" as const }])),
-    head: [["CATEGORIA", "ORÇADO", "REALIZADO", "PLANEJADO", "SALDO", "USO"]],
+    head: [["CATEGORIA", "ORÇADO", "EXECUTADO", "PLANEJADO", "SALDO", "USO"]],
     body: linhasCat.map(({ l, k }) => [l.category, brl(l.amount), brl(k.realizado), brl(aPagar(k)), brl(l.amount - soma(k)), l.amount ? `${Math.round((soma(k) / l.amount) * 100)}%` : "—"]),
     foot: [["Total", brl(budget), brl(tot.realizado), brl(aPagar(tot)), brl(budget - soma(tot)), budget ? `${pct}%` : "—"]],
     didParseCell: (d) => {

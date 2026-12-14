@@ -14,7 +14,7 @@ import "./finance.css";
 const COR = Object.fromEntries(STATUS_FIN.map((s) => [s.key, s.color])) as Record<ExpenseStatus, string>;
 const ROT = Object.fromEntries(STATUS_FIN.map((s) => [s.key, s.label])) as Record<ExpenseStatus, string>;
 const ORDEM = (s: ExpenseStatus) => STATUS_FIN.findIndex((x) => x.key === s);
-const soma = (s: Soma) => s.planejado + s.aguardando + s.enviado + s.realizado;
+const soma = (s: Soma) => s.planejado + s.realizado;
 const areaInfo = (a: string) => (a === "mobilidade" ? "Mobilidade Urbana" : "Meio Ambiente");
 const slugNome = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "projeto";
 const CAT_COLORS = ["#2563b0", "#e0a213", "#1c8846", "#8a5cc2", "#d1495b", "#0f9fb0", "#a8702a", "#5b6b7f"];
@@ -62,8 +62,8 @@ function Bar({ budget, s }: { budget: number; s: Soma }) {
   const base = Math.max(budget, total, 1);
   const over = total > budget && budget > 0;
   return (
-    <div className={`fbar${over ? " over" : ""}`} title={`Realizado: ${brl(s.realizado)}\nPlanejado: ${brl(s.planejado + s.enviado + s.aguardando)}\nOrçado: ${brl(budget)}`}>
-      {[[s.realizado, COR.realizado], [s.planejado + s.enviado + s.aguardando, COR.planejado]].map(([v, c], i) => <i key={i} style={{ width: `${((v as number) / base) * 100}%`, background: c as string }} />)}
+    <div className={`fbar${over ? " over" : ""}`} title={`Executado: ${brl(s.realizado)}\nPlanejado: ${brl(s.planejado)}\nOrçado: ${brl(budget)}`}>
+      {[[s.realizado, COR.realizado], [s.planejado, COR.planejado]].map(([v, c], i) => <i key={i} style={{ width: `${((v as number) / base) * 100}%`, background: c as string }} />)}
     </div>
   );
 }
@@ -71,8 +71,8 @@ function Bar({ budget, s }: { budget: number; s: Soma }) {
 function linhasResumo(budget: number, s: Soma) {
   const livre = budget - soma(s);
   return [
-    { label: "Realizado", v: s.realizado, c: COR.realizado, tone: undefined as string | undefined },
-    { label: "Planejado", v: s.planejado + s.enviado + s.aguardando, c: COR.planejado, tone: undefined },
+    { label: "Executado", v: s.realizado, c: COR.realizado, tone: undefined as string | undefined },
+    { label: "Planejado", v: s.planejado, c: COR.planejado, tone: undefined },
     { label: "Não executado", v: livre, c: "#d5dbe3", tone: livre < 0 ? "neg" : undefined },
   ];
 }
@@ -323,7 +323,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
     <>
       {F.expenses.some((e) => e.notes === MARCA_EXEMPLO)
         ? <button className="more" onClick={() => { if (confirm("Remover os lançamentos e categorias de exemplo? O que você cadastrou não é afetado.")) void F.clearExamples(); }}>Remover exemplos</button>
-        : <button className="more ex" onClick={() => void F.seedExamples()}>Carregar dados de exemplo</button>}
+        : null}
     </>
   );
 
@@ -369,7 +369,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
     agrupar === "cat"
       ? linhasOrd.map((l) => ({ key: l.id, label: <CatPill nome={l.category} cor={corCat(l.id)} />, rows: lancs.filter((e) => e.line_id === l.id), prefill: { line_id: l.id } })).filter((g) => g.rows.length || (!filtroCat && filtroStatus === "todos"))
       : agrupar === "status"
-        ? STATUS_FIN.map((x) => ({ key: x.key, label: <SitPill s={x.key} />, rows: lancs.filter((e) => e.status === x.key), prefill: { status: x.key } as Partial<Expense> })).filter((g) => g.rows.length)
+        ? STATUS_FIN.map((x) => ({ key: x.key, label: <SitPill s={x.key} />, rows: lancs.filter((e) => e.status === x.key), prefill: { status: x.key } as Partial<Expense> })).filter((g) => g.rows.length || (!filtroCat && filtroStatus === "todos"))
         : [];
   const nCols = K_LAN.length;
   const whoW = whoColWidth(Math.max(0, ...lancs.map((e) => e.assignee_ids.length)));
@@ -423,7 +423,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
                 <th />
               </tr>
             </thead>
-            {agrupar === "none" ? (
+            {agrupar === "none" || !grupos.length ? (
               <tbody>
                 {lancs.map(linhaLanc)}
                 {!lancs.length && <tr><td colSpan={nCols} className="empty-row">Nenhum lançamento{filtroStatus !== "todos" || filtroCat ? " neste filtro" : " ainda"}.</td></tr>}
@@ -431,7 +431,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
                   <td colSpan={nCols}>
                     <div className="add-pair">
                       <button onClick={() => void novoLanc({ status: "planejado" })}><Plus size={14} /> Gasto planejado</button>
-                      <button onClick={() => void novoLanc({ status: "realizado" })}><Plus size={14} /> Gasto realizado</button>
+                      <button onClick={() => void novoLanc({ status: "realizado" })}><Plus size={14} /> Gasto executado</button>
                     </div>
                   </td>
                 </tr>
@@ -504,8 +504,8 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
             <tr>
               <th><div className="th-in"><Tag size={13} />Categoria</div></th>
               <th><div className="th-in" style={{ justifyContent: "flex-end" }}><Banknote size={13} />Orçado</div></th>
-              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>Realizado</div></th>
-              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>A pagar</div></th>
+              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>Executado</div></th>
+              <th><div className="th-in" style={{ justifyContent: "flex-end" }}>Planejado</div></th>
               <th><div className="th-in" style={{ justifyContent: "flex-end" }}>Saldo</div></th>
               <th><div className="th-in">Uso</div></th>
               <th style={{ width: 44 }} />
@@ -642,7 +642,7 @@ function Lanc({ e, hoje, cats, cor, onCreate, onChange, onDelete }: { e: Expense
 function Legend() {
   return (
     <div className="flegend">
-      <span className="muted">Valores em reais. “A pagar” soma planejado, aguardando parceiros e enviado para pagamento.</span>
+      <span className="muted">Valores em reais. “Planejado” é o que está previsto e ainda não foi executado.</span>
     </div>
   );
 }

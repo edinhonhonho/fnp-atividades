@@ -69,7 +69,7 @@ export interface BudgetLine {
   position: number;
 }
 
-export type ExpenseStatus = "planejado" | "aguardando" | "enviado" | "realizado";
+export type ExpenseStatus = "planejado" | "realizado";
 export type Urgency = "baixa" | "media" | "alta" | "urgente";
 
 export interface Expense {

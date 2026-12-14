@@ -6,9 +6,7 @@ import { MARCA_EXEMPLO } from "./exemplos";
 
 export const STATUS_FIN: { key: ExpenseStatus; label: string; color: string }[] = [
   { key: "planejado", label: "Planejado", color: "#eeaf19" },
-  { key: "aguardando", label: "Aguardando parceiros", color: "#8a5cc2" },
-  { key: "enviado", label: "Enviado para pagamento", color: "#2563b0" },
-  { key: "realizado", label: "Realizado", color: "#1c8846" },
+  { key: "realizado", label: "Executado", color: "#1c8846" },
 ];
 export const URGENCIAS: { key: Urgency; label: string; color: string; rank: number }[] = [
   { key: "baixa", label: "Baixa", color: "#6b7a8c", rank: 1 },
@@ -17,9 +15,9 @@ export const URGENCIAS: { key: Urgency; label: string; color: string; rank: numb
   { key: "urgente", label: "Urgente", color: "#c23b4e", rank: 4 },
 ];
 export type Soma = Record<ExpenseStatus, number>;
-export const somaVazia = (): Soma => ({ planejado: 0, aguardando: 0, enviado: 0, realizado: 0 });
+export const somaVazia = (): Soma => ({ planejado: 0, realizado: 0 });
 /** Tudo que ainda não foi pago, mas já está previsto ou a caminho. */
-export const aPagar = (s: Soma) => s.planejado + s.aguardando + s.enviado;
+export const aPagar = (s: Soma) => s.planejado;
 
 const CATEGORIAS_EXEMPLO = ["Pessoal", "Viagens e eventos", "Serviços de terceiros", "Comunicação"];
 
@@ -41,8 +39,8 @@ const demoFinance = (projects: Project[], real = false) => {
   const expenses: Expense[] = [];
   const d = (n: number) => toISO(todayT() + n * DAY);
   const modelo: [string, number, [string, number, number, ExpenseStatus][]][] = [
-    ["Pessoal", 0.45, [["Bolsas e salários — nov", 0.16, -25, "realizado"], ["Bolsas e salários — dez", 0.16, -2, "enviado"], ["Bolsas e salários — jan", 0.16, 28, "planejado"]]],
-    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"], ["Inscrição em congresso", 0.02, -6, "aguardando"]]],
+    ["Pessoal", 0.45, [["Bolsas e salários — nov", 0.16, -25, "realizado"], ["Bolsas e salários — dez", 0.16, -2, "planejado"], ["Bolsas e salários — jan", 0.16, 28, "planejado"]]],
+    ["Viagens e eventos", 0.25, [["Passagens — oficina", 0.07, -12, "realizado"], ["Hospedagem — encontro regional", 0.06, 20, "planejado"], ["Inscrição em congresso", 0.02, -6, "planejado"]]],
     ["Serviços de terceiros", 0.2, [["Consultoria de dados", 0.1, -8, "realizado"], ["Diagramação do relatório", 0.05, 35, "planejado"]]],
     ["Comunicação", 0.1, [["Impressão de materiais", 0.03, 14, "planejado"]]],
   ];
@@ -85,7 +83,7 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
       if (!vivo) return;
       if (l.error || e.error) fail("Não foi possível carregar as finanças. Rode a migração 0008_financas.sql no Supabase.");
       setLines(((l.data ?? []) as BudgetLine[]).map((x) => ({ ...x, amount: +x.amount })));
-      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null, remarks: x.remarks ?? "" })));
+      setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, status: (x.status === "realizado" ? "realizado" : "planejado") as Expense["status"], assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null, remarks: x.remarks ?? "" })));
       setLoading(false);
     });
     return () => { vivo = false; };
