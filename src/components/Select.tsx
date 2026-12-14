@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 
 export interface Opt { value: string; label: string; hint?: string; dot?: string }
@@ -32,7 +33,7 @@ export function Select({ value, options, onChange, placeholder, disabled, classN
         <span className="sel-v">{cur?.label ?? placeholder ?? "Selecionar"}</span>
         <ChevronDown size={14} />
       </button>
-      {open && pos && (
+      {open && pos && createPortal(
         <>
           <div className="sel-scrim" onClick={() => setOpen(false)} />
           <div className="sel-menu" role="listbox" style={{ left: pos.left, top: pos.top, width: pos.w }}>
@@ -44,7 +45,8 @@ export function Select({ value, options, onChange, placeholder, disabled, classN
               </button>
             ))}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </>
   );

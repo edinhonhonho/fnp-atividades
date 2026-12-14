@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
@@ -128,6 +128,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const { area, me, tasks, profileById, loading, error, createTask, seeAll } = ws;
   const [quick, setQuick] = useState(false);
   const nav = useNavigate();
+  const finP = new URLSearchParams(useLocation().search).get("p");
   const [open, setOpen] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<SettingsTab | null>(null);
   const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("f.side") !== "0"; } catch { return true; } });
@@ -211,10 +212,15 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           {seeAll && (
             <>
               <div className="side-label">Finanças</div>
-              <NavLink to={`/${area}/financas-projetos`} className={`nav${view === "financas-projetos" ? " on" : ""}`}>
-                <Wallet />
-                Projetos
-              </NavLink>
+              {ws.projects.filter((p) => !p.archived).map((p, i) => (
+                <NavLink key={p.id} to={`/${area}/financas-projetos?p=${p.id}`} className={`nav${view === "financas-projetos" && (finP ? finP === p.id : i === 0) ? " on" : ""}`}>
+                  <i className="nav-dot" style={{ background: p.color }} />
+                  {p.name}
+                </NavLink>
+              ))}
+              {ws.projects.every((p) => p.archived) && (
+                <button className="nav" onClick={() => setShowSettings("projetos")}><Wallet />Criar projeto</button>
+              )}
             </>
           )}
         </div>
