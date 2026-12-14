@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, Plus, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { useWorkspace } from "../lib/store";
-import { AREAS, PROJECT_COLORS, areasOf, type Area, type Project } from "../lib/types";
+import { AREAS, PROJECT_COLORS, areasOf, isGestor, type Area, type Project } from "../lib/types";
 import "./dialog.css";
 
 const PRESETS = [...PROJECT_COLORS, "#103758", "#e8743b", "#6b7280", "#14b8a6", "#c026d3", "#84a216"];
@@ -37,7 +37,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   );
 }
 
-export function ProjectsDialog({ onClose }: { onClose: () => void }) {
+export function ProjectsPanel() {
   const { area, me, projects, tasks, createProject, updateProject, deleteProject } = useWorkspace();
   const permitidas = areasOf(me);
   const [name, setName] = useState("");
@@ -72,7 +72,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
         <button className="tool" title={p.archived ? "Reativar" : "Arquivar"} onClick={() => updateProject(p.id, { archived: !p.archived })}>
           {p.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
         </button>
-        <button className="tool danger" title="Excluir" onClick={() => setExcluindo(excluindo === p.id ? null : p.id)}><Trash2 size={15} /></button>
+        {isGestor(me) && <button className="tool danger" title="Excluir" onClick={() => setExcluindo(excluindo === p.id ? null : p.id)}><Trash2 size={15} /></button>}
       </div>
       {aberto === p.id && <ColorPicker value={p.color} onChange={(c) => void updateProject(p.id, { color: c })} />}
       {excluindo === p.id && (
@@ -86,15 +86,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <>
-      <div className="dlg-scrim" onClick={onClose} />
-      <div className="dlg dlg-wide" role="dialog" aria-label="Projetos">
-        <div className="dlg-head">
-          <h2>Projetos</h2>
-          <button className="tool" onClick={onClose}><X size={16} /></button>
-        </div>
-        <div className="dlg-body">
-          <p className="muted set-note">Os projetos servem de filtro nas atividades e de base para as finanças. Clique na bolinha para mudar a cor; use o seletor de gerência para mover um projeto (as atividades e as finanças vão junto).</p>
+    <div className="pnl">
 
           <div className="prj-add">
             <input placeholder="Nome do novo projeto…" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void add()} />
@@ -106,18 +98,16 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
             <button className="btn-new" onClick={() => void add()}><Plus size={14} /> Adicionar</button>
           </div>
 
-          <div className="set-sec">{AREAS.find((a) => a.key === area)?.short} · {ativos.length} {ativos.length === 1 ? "projeto" : "projetos"}</div>
-          {ativos.length === 0 && <p className="muted set-note">Nenhum projeto nesta gerência ainda.</p>}
+          <div className="pnl-sec">{AREAS.find((a) => a.key === area)?.short} · {ativos.length} {ativos.length === 1 ? "projeto" : "projetos"}</div>
+          {ativos.length === 0 && <p className="muted pnl-empty">Nenhum projeto nesta gerência ainda.</p>}
           {ativos.map(linha)}
 
           {arquivados.length > 0 && (
             <>
-              <div className="set-sec">Arquivados · somem das opções, mas as atividades antigas continuam ligadas a eles</div>
+              <div className="pnl-sec">Arquivados <span className="muted">· somem das opções, mas as atividades antigas continuam ligadas a eles</span></div>
               {arquivados.map(linha)}
             </>
           )}
-        </div>
-      </div>
-    </>
+    </div>
   );
 }

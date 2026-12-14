@@ -10,8 +10,7 @@ import { MARCA_EXEMPLO } from "./lib/exemplos";
 import { Login } from "./components/Login";
 import { TaskPeek } from "./components/TaskPeek";
 import { QuickSearch } from "./components/QuickSearch";
-import { SettingsDialog } from "./components/SettingsDialog";
-import { ProjectsDialog } from "./components/ProjectsDialog";
+import { SettingsDialog, type SettingsTab } from "./components/SettingsDialog";
 import { Avatar, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
 import { BoardView } from "./views/BoardView";
@@ -128,8 +127,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const [quick, setQuick] = useState(false);
   const nav = useNavigate();
   const [open, setOpen] = useState<string | null>(null);
-  const [showProjects, setShowProjects] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState<SettingsTab | null>(null);
   const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("f.side") !== "0"; } catch { return true; } });
   const toggleSide = useCallback(() => setSideOpen((v) => { try { localStorage.setItem("f.side", v ? "0" : "1"); } catch { /* ignora */ } return !v; }), []);
   useEffect(() => {
@@ -218,7 +216,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           <div className="user">
             <Avatar p={me} size={28} />
             <div className="nm">{displayName(me)}<small>{me?.email}</small></div>
-            <button className="tool" title="Configurações" onClick={() => setShowSettings(true)}><Settings size={15} /></button>
+            <button className="tool" title="Configurações" onClick={() => setShowSettings("projetos")}><Settings size={15} /></button>
             {!DEMO && <button className="tool" title="Sair" onClick={signOut}><LogOut size={15} /></button>}
           </div>
         </div>
@@ -280,7 +278,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             {loading ? (
               <div className="skeleton">{Array.from({ length: 6 }, (_, i) => <div key={i} />)}</div>
             ) : isFin ? (
-              seeAll ? <FinanceView onManageProjects={() => setShowProjects(true)} toast={toast} /> : <Navigate to={`/${area}/tabela`} replace />
+              seeAll ? <FinanceView onManageProjects={() => setShowSettings("projetos")} toast={toast} /> : <Navigate to={`/${area}/tabela`} replace />
             ) : view === "tabela" ? (
               <TableView tasks={visible} onOpen={setOpen} />
             ) : view === "quadro" ? (
@@ -298,8 +296,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
 
       {quick && <QuickSearch onPick={setOpen} onFin={(pid, eid) => nav(`/${area}/financas-projetos?p=${pid}${eid ? `&l=${eid}` : ""}`)} onClose={() => setQuick(false)} />}
       {open && <TaskPeek id={open} onClose={closePeek} onOpen={setOpen} />}
-      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} onProjects={() => { setShowSettings(false); setShowProjects(true); }} />}
-      {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
+      {showSettings && <SettingsDialog tab={showSettings} onClose={() => setShowSettings(null)} />}
       {/* força re-render de nomes quando perfis chegam */}
       <span hidden>{profileById.size}</span>
     </div>
