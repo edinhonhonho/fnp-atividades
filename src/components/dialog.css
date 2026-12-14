@@ -24,3 +24,5 @@
 .set-nm { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; display: flex; flex-direction: column; }
 .set-nm small { font-weight: 400; color: var(--ink-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .set-row select { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: #fff; font-size: 13px; }
+.set-row .set-role { font-size: 12.5px; min-width: 110px; text-align: right; }
+.set-row select + select { max-width: 150px; }

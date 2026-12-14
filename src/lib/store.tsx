@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DEMO, supabase } from "./supabase";
-import { assigneesOf, normTask, type Area, type Profile, type Project, type Task } from "./types";
+import { normTask, type Area, type Profile, type Project, type Task } from "./types";
 import { demoData } from "./demo";
 import { DAY, toISO, todayT } from "./dates";
 import { EXEMPLOS, MARCA_EXEMPLO, SUBEXEMPLOS } from "./exemplos";
@@ -56,10 +56,10 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const demoRef = useRef(DEMO ? demoData() : null);
-  const seeAll = !me || me.role !== "membro";
+  const seeAll = true; // todos têm o mesmo nível de visão; o recorte é por gerência
   const meRef = useRef(me);
   meRef.current = me;
-  const mine = (t: Task) => { const m = meRef.current; return !m || m.role !== "membro" || assigneesOf(t).includes(m.id) || t.created_by === m.id; };
+  const mine = (_t: Task) => true;
 
   // ---------- load + realtime ----------
   useEffect(() => {

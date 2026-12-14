@@ -8,6 +8,8 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   area: Area;
+  /** Gerência da pessoa: define o que ela enxerga. Sem gerência (e sem ser gestor) = sem acesso. */
+  gerencia: Area | null;
   role: Role;
   capacity_hours: number;
   active: boolean;
@@ -89,3 +91,9 @@ export interface Expense {
 /** Responsáveis da atividade (compatível com linhas antigas, sem assignee_ids). */
 export const assigneesOf = (t: Pick<Task, "assignee_id"> & { assignee_ids?: string[] }): string[] => (t.assignee_ids?.length ? t.assignee_ids : t.assignee_id ? [t.assignee_id] : []);
 export const normTask = (t: Task): Task => ({ ...t, assignee_ids: assigneesOf(t) });
+
+/** Gerentes, coordenadores e admin: indicam a gerência das pessoas. */
+export const isGestor = (p: { role: Role } | null | undefined) => !!p && p.role !== "membro";
+/** Gerências que a pessoa pode ver (espelha a regra do banco). */
+export const areasOf = (p: Profile | null | undefined): Area[] =>
+  !p ? ["mobilidade", "meio-ambiente"] : p.gerencia ? [p.gerencia] : isGestor(p) ? ["mobilidade", "meio-ambiente"] : [];

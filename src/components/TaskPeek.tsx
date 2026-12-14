@@ -35,7 +35,6 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
     setNovo("");
     await createTask({ title: v, parent_id: t.id, assignee_ids: seeAll ? t.assignee_ids : me ? [me.id] : [] });
   };
-  const canDelete = !me || t.created_by === me.id || t.assignee_ids.includes(me.id) || me.role !== "membro";
 
   return (
     <>
@@ -44,7 +43,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
         <div className="peek-top">
           <button className="tool" onClick={onClose} title="Fechar (Esc)"><ChevronsRight size={17} /></button>
           <span className="grow" />
-          {canDelete && <button className="tool" onClick={() => setConfirm(true)}><Trash2 size={15} /> Excluir</button>}
+          <button className="tool" onClick={() => setConfirm(true)}><Trash2 size={15} /> Excluir</button>
         </div>
         <div className="peek-body">
           {confirm && (

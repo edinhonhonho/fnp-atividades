@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
-import { AREAS, type Area, type Profile } from "./lib/types";
+import { AREAS, areasOf, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
 import { MARCA_EXEMPLO } from "./lib/exemplos";
 import { Login } from "./components/Login";
@@ -86,15 +86,32 @@ export default function App() {
     <>
       <Routes>
         <Route path="/:area/:view" element={<Workspace me={me} toast={toast} />} />
-        <Route path="*" element={<Navigate to={`/${me?.area ?? "mobilidade"}/tabela`} replace />} />
+        <Route path="*" element={<Navigate to={`/${areasOf(me)[0] ?? "mobilidade"}/tabela`} replace />} />
       </Routes>
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </>
   );
 }
 
+function SemGerencia({ me }: { me: Profile | null }) {
+  return (
+    <div className="boot" style={{ flexDirection: "column", gap: 10, textAlign: "center", padding: 24 }}>
+      <img className="ws-logo" src="/marca/icone-atividades.svg" alt="" />
+      <h2 style={{ margin: 0, fontFamily: "var(--font-title)" }}>Aguardando liberação</h2>
+      <p className="muted" style={{ maxWidth: 420, margin: 0 }}>
+        {me?.email ? <>Você entrou como <b>{me.email}</b>. </> : null}
+        Peça a um gerente ou coordenador para indicar a sua gerência. Depois disso, é só recarregar esta página.
+      </p>
+      <button className="tool" onClick={() => location.reload()}>Recarregar</button>
+    </div>
+  );
+}
+
 function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => void }) {
   const { area, view } = useParams();
+  const permitidas = areasOf(me);
+  if (!permitidas.length) return <SemGerencia me={me} />;
+  if (AREAS.some((a) => a.key === area) && !permitidas.includes(area as Area)) return <Navigate to={`/${permitidas[0]}/${view ?? "tabela"}`} replace />;
   if (view === "financas") return <Navigate to={`/${area}/financas-projetos`} replace />;
   if (!AREAS.some((a) => a.key === area) || !(VIEWS.some((v) => v.key === view) || view === "financas" || view === "financas-projetos")) return <Navigate to="/mobilidade/tabela" replace />;
   return (
@@ -172,7 +189,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             <kbd className="kbd">Ctrl K</kbd>
           </button>
           <div className="side-label">Gerências</div>
-          {AREAS.map((a) => (
+          {AREAS.filter((a) => areasOf(me).includes(a.key)).map((a) => (
             <NavLink key={a.key} to={`/${a.key}/${view}`} className={({ isActive }) => `nav${isActive || a.key === area ? " on" : ""}`}>
               {a.key === "mobilidade" ? <TrafficCone /> : <Leaf />}
               {a.short}

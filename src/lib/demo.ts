@@ -17,6 +17,7 @@ export function demoData() {
     full_name: name,
     avatar_url: null,
     area: "mobilidade",
+    gerencia: i === 0 || id === "u-edinho" ? null : "mobilidade",
     role: i === 0 || id === "u-edinho" ? "gerente" : "membro",
     capacity_hours: 40,
     active: true,
