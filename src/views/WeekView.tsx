@@ -9,10 +9,9 @@ import "./week.css";
 const DOW = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const mondayOf = (t: number) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
 
-type Item = { key: string; t: Task; s: number; e: number; due: boolean };
 
 export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { projectById, profileById, profiles, updateTask, childrenOf } = useWorkspace();
+  const { projectById, profileById, updateTask, childrenOf } = useWorkspace();
   const T0 = todayT();
   const [w0, setW0] = useState(() => mondayOf(T0));
   const w1 = w0 + 6 * DAY;
@@ -42,40 +41,26 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
     return () => removeEventListener("pointermove", move);
   }, [drag?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { rows, semData } = useMemo(() => {
-    const m = new Map<string, Item[]>();
+  const { dias, semData } = useMemo(() => {
+    const dias: { t: Task; ini: boolean; fim: boolean; prazo: boolean }[][] = Array.from({ length: 7 }, () => []);
     const sem: Task[] = [];
     for (const t of folhas) {
       const a = toT(t.start_date), b = toT(t.end_date), d = toT(t.due_date);
       const s = a ?? b ?? d, e = b ?? a ?? d;
       if (s == null || e == null) { sem.push(t); continue; }
       const lo = Math.min(s, e), hi = Math.max(s, e);
-      const dias: Item[] = [];
-      if (hi >= w0 && lo <= w1) dias.push({ key: t.id, t, s: lo, e: hi, due: a == null && b == null });
-      if ((a != null || b != null) && d != null && (d < lo || d > hi) && d >= w0 && d <= w1) dias.push({ key: t.id + "d", t, s: d, e: d, due: true });
-      if (!dias.length) continue;
-      const donos = assigneesOf(t);
-      for (const k of donos.length ? donos : [""]) { if (!m.has(k)) m.set(k, []); m.get(k)!.push(...dias); }
+      for (let i = 0; i < 7; i++) {
+        const dia = w0 + i * DAY;
+        const noIntervalo = dia >= lo && dia <= hi;
+        const prazo = d === dia;
+        const ini = dia === lo || !noIntervalo, fim = dia === hi || !noIntervalo;
+        if ((noIntervalo || prazo) && (i < 5 || ini || fim || prazo)) dias[i]!.push({ t, ini, fim, prazo });
+      }
     }
-    const nome = (k: string) => (k ? displayName(profileById.get(k)) : "Sem responsável");
-    const ordem = [...profiles].filter((p) => p.active).map((p) => p.id);
-    const rows = [...m.entries()]
-      .sort((x, y) => (x[0] ? 0 : 1) - (y[0] ? 0 : 1) || nome(x[0]).localeCompare(nome(y[0]), "pt-BR"))
-      .map(([k, list]) => {
-        list.sort((p, q) => p.s - q.s || q.e - p.e);
-        const fim: number[] = [];
-        const placed = list.map((it) => {
-          const s = Math.max(it.s, w0), e = Math.min(it.e, w1);
-          let lane = fim.findIndex((x) => x < s);
-          if (lane < 0) lane = fim.length;
-          fim[lane] = e;
-          return { it, lane, c0: Math.round((s - w0) / DAY), span: Math.round((e - s) / DAY) + 1 };
-        });
-        return { k, nome: nome(k), lanes: Math.max(1, fim.length), placed };
-      });
-    void ordem;
-    return { rows, semData: sem };
-  }, [folhas, w0, w1, profiles, profileById]); // eslint-disable-line react-hooks/exhaustive-deps
+    const nome = (t: Task) => displayName(profileById.get(assigneesOf(t)[0] ?? ""));
+    for (const l of dias) l.sort((x, y) => nome(x.t).localeCompare(nome(y.t), "pt-BR") || x.t.title.localeCompare(y.t.title, "pt-BR"));
+    return { dias, semData: sem };
+  }, [folhas, w0, profileById]);
 
   const d0 = new Date(w0), d1 = new Date(w1);
   const rotulo = d0.getUTCMonth() === d1.getUTCMonth()
@@ -83,7 +68,7 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
     : `${d0.getUTCDate()} ${MONTHS[d0.getUTCMonth()]} – ${d1.getUTCDate()} ${MONTHS[d1.getUTCMonth()]} ${d1.getUTCFullYear()}`;
   const hojeNaSemana = T0 >= w0 && T0 <= w1;
 
-  const cols = "168px repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.42fr))";
+  const cols = "repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.55fr))";
 
   return (
     <div className="wk">
@@ -95,54 +80,43 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
         <button className="tool" disabled={hojeNaSemana} onClick={() => setW0(mondayOf(T0))}>Hoje</button>
       </div>
 
-      <div className="wk-grid" ref={gridRef}>
-        <div className="wk-head" style={{ gridTemplateColumns: cols }}>
-          <div />
-          {DOW.map((n, i) => {
-            const t = w0 + i * DAY;
-            return (
-              <div key={n} className={`wk-dh${i > 4 ? " we" : ""}${t === T0 ? " today" : ""}`}>
-                <span>{n}</span><b>{new Date(t).getUTCDate()}</b>
+      <div className="wk-grid" ref={gridRef} style={{ gridTemplateColumns: cols }}>
+        {DOW.map((n, i) => {
+          const t = w0 + i * DAY;
+          return (
+            <div key={n} className={`wk-col${i > 4 ? " we" : ""}${t === T0 ? " today" : ""}`}>
+              <div className="wk-dh"><span>{n}</span><b>{new Date(t).getUTCDate()}</b></div>
+              <div className="wk-day">
+                {dias[i]!.map(({ t: k, ini, fim, prazo }) => {
+                  const cor = projectById.get(k.project_id ?? "")?.color ?? "#9aa3ae";
+                  const donos = assigneesOf(k);
+                  const movendo = drag?.id === k.id;
+                  return (
+                    <div
+                      key={k.id}
+                      className={`wk-ev${k.status === "done" ? " done" : ""}${movendo ? " dragging" : ""}${ini || prazo ? "" : " cl"}${fim ? "" : " cr"}`}
+                      style={{ ["--c" as string]: cor, transform: movendo ? `translateX(${drag!.dd * drag!.cw}px)` : undefined }}
+                      title={k.title}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        const cw = (gridRef.current?.querySelector(".wk-col:not(.we)") as HTMLElement | null)?.getBoundingClientRect().width ?? 120;
+                        setDrag({ id: k.id, x0: e.clientX, dd: 0, cw });
+                      }}
+                    >
+                      <span className="wk-ev-t">{k.title || "Sem título"}</span>
+                      {(ini || prazo) && (
+                        <span className="wk-ev-m">
+                          <span className="wk-av">{donos.slice(0, 3).map((id) => <Avatar key={id} p={profileById.get(id)} size={16} />)}</span>
+                          {prazo && <span className="wk-tag due"><Flag size={10} /> prazo</span>}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-
-        {rows.length === 0 && <div className="wk-empty">Nenhuma atividade com data nesta semana.</div>}
-
-        {rows.map((r) => (
-          <div key={r.k || "none"} className="wk-row" style={{ gridTemplateColumns: cols, gridAutoRows: 30 }}>
-            <div className="wk-who" style={{ gridColumn: 1, gridRow: `1 / span ${r.lanes}` }}>
-              {r.k ? <Avatar p={profileById.get(r.k)} size={22} /> : null}
-              <span>{r.nome}</span>
             </div>
-            {DOW.map((n, i) => (
-              <div key={n} className={`wk-cell${i > 4 ? " we" : ""}${w0 + i * DAY === T0 ? " today" : ""}`} style={{ gridColumn: i + 2, gridRow: `1 / span ${r.lanes}` }} />
-            ))}
-            {r.placed.map(({ it, lane, c0, span }) => {
-              const t = it.t;
-              const cor = projectById.get(t.project_id ?? "")?.color ?? "#9aa3ae";
-              const movendo = drag?.id === t.id ? drag.dd : 0;
-              const c = Math.min(Math.max(c0 + movendo, 0), 7 - span);
-              return (
-                <div
-                  key={it.key + r.k}
-                  className={`wk-it${it.due ? " due" : ""}${t.status === "done" ? " done" : ""}${movendo ? " dragging" : ""}${it.s < w0 ? " cl" : ""}${it.e > w1 ? " cr" : ""}`}
-                  style={{ gridColumn: `${c + 2} / span ${span}`, gridRow: lane + 1, ["--c" as string]: cor }}
-                  title={`${t.title}${it.due ? " (prazo)" : ""}`}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    const cw = (gridRef.current?.querySelector(".wk-cell:not(.we)") as HTMLElement | null)?.getBoundingClientRect().width ?? 120;
-                    setDrag({ id: t.id, x0: e.clientX, dd: 0, cw });
-                  }}
-                >
-                  {it.due && <Flag size={11} />}
-                  <span className="lbl">{t.title || "Sem título"}</span>
-                </div>
-              );
-            })}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {semData.length > 0 && (
