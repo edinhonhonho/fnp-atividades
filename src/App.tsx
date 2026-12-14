@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, X } from "lucide-react";
+import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, type Area, type Profile } from "./lib/types";
@@ -16,12 +16,14 @@ import { Avatar, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
 import { BoardView } from "./views/BoardView";
 import { TimelineView } from "./views/TimelineView";
+import { WeekView } from "./views/WeekView";
 import { ManagerView } from "./views/ManagerView";
 import { FinanceView } from "./views/FinanceView";
 
 const VIEWS = [
   { key: "tabela", label: "Tabela", icon: Table2 },
   { key: "quadro", label: "Quadro", icon: Columns3 },
+  { key: "semana", label: "Semana", icon: CalendarDays },
   { key: "linha-do-tempo", label: "Linha do tempo", icon: GanttChartSquare },
   { key: "gestao", label: "Gestão", icon: BarChart3 },
 ] as const;
@@ -140,7 +142,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
     return tasks.filter((t) =>
       (!project || t.project_id === project) &&
       (!person || t.assignee_ids.includes(person)) &&
-      (!hideDone || view === "quadro" || isMgr || t.status !== "done") &&
+      (!hideDone || view === "quadro" || view === "semana" || isMgr || t.status !== "done") &&
       (!s || `${t.title} ${t.description} ${t.notes}`.toLowerCase().includes(s)),
     );
   }, [tasks, q, project, person, hideDone, view, isMgr]);
@@ -266,6 +268,8 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
               <TableView tasks={visible} onOpen={setOpen} />
             ) : view === "quadro" ? (
               <BoardView tasks={visible} onOpen={setOpen} />
+            ) : view === "semana" ? (
+              <WeekView tasks={visible} onOpen={setOpen} />
             ) : view === "linha-do-tempo" ? (
               <TimelineView tasks={visible} onOpen={setOpen} />
             ) : (
