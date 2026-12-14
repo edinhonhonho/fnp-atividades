@@ -30,3 +30,12 @@
 .wk-sem button:hover { background: var(--hover-2); }
 .wk-ev.cl { padding-top: 3px; padding-bottom: 3px; opacity: 0.8; }
 .wk-ev.cl .wk-ev-t { -webkit-line-clamp: 1; font-weight: 500; font-size: 12px; }
+/* barra com prazo: a barra segue tracejada até a bandeira do prazo */
+.wk-ev.cp { background: none; box-shadow: none; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; margin-left: 4px; margin-right: 4px; }
+.wk-ev.cp:hover { filter: none; box-shadow: none; }
+.wk-bar { background: var(--c); color: #fff; border-radius: 6px; padding: 5px 8px; display: flex; align-items: center; gap: 8px; min-width: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.wk-ev.cp.done .wk-bar { opacity: 0.5; }
+.wk-due { display: flex; align-items: center; min-width: 0; }
+.wk-line { flex: 1; border-top: 2px dashed var(--c); min-width: 6px; opacity: 0.8; }
+.wk-flag { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 1.5px solid var(--c); border-radius: 6px; background: #fff; font-size: 11.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.wk-flag svg { color: var(--c); }

@@ -1,25 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
 import { DAY, businessDays, fmtFull, fmtHours, toISO, toT, todayT } from "../lib/dates";
 import { Avatar, displayName } from "../components/ui";
 import "./manager.css";
 
-type Period = "mes" | "mes-passado" | "trimestre" | "ano" | "custom";
+type Period = "mes" | "trimestre" | "ano" | "custom";
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-function range(p: Period, from: string, to: string): [number, number] {
+/** Período de referência: o mês/trimestre/ano atual, deslocado por "off" unidades (-1 = o anterior). */
+function range(p: Period, off: number, from: string, to: string): [number, number] {
   const n = new Date(todayT()), Y = n.getUTCFullYear(), M = n.getUTCMonth();
   switch (p) {
-    case "mes": return [Date.UTC(Y, M, 1), Date.UTC(Y, M + 1, 0)];
-    case "mes-passado": return [Date.UTC(Y, M - 1, 1), Date.UTC(Y, M, 0)];
-    case "trimestre": { const q = Math.floor(M / 3) * 3; return [Date.UTC(Y, q, 1), Date.UTC(Y, q + 3, 0)]; }
-    case "ano": return [Date.UTC(Y, 0, 1), Date.UTC(Y, 11, 31)];
+    case "mes": return [Date.UTC(Y, M + off, 1), Date.UTC(Y, M + off + 1, 0)];
+    case "trimestre": { const q = Math.floor(M / 3) * 3 + off * 3; return [Date.UTC(Y, q, 1), Date.UTC(Y, q + 3, 0)]; }
+    case "ano": return [Date.UTC(Y + off, 0, 1), Date.UTC(Y + off, 11, 31)];
     default: {
       const a = toT(from) ?? Date.UTC(Y, M, 1), b = toT(to) ?? Date.UTC(Y, M + 1, 0);
       return [Math.min(a, b), Math.max(a, b)];
     }
   }
 }
+
+const rotuloPeriodo = (p: Period, a: number) => {
+  const d = new Date(a), y = d.getUTCFullYear();
+  if (p === "mes") return `${MESES[d.getUTCMonth()]![0]!.toUpperCase()}${MESES[d.getUTCMonth()]!.slice(1)} de ${y}`;
+  if (p === "trimestre") return `${Math.floor(d.getUTCMonth() / 3) + 1}º trimestre de ${y}`;
+  if (p === "ano") return String(y);
+  return "Período personalizado";
+};
 
 /** Horas da atividade que caem no período, rateadas pelos dias úteis entre início e fim. */
 function hoursIn(t: Task, a: number, b: number) {
@@ -42,6 +52,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function ManagerView({ tasks }: { tasks: Task[] }) {
   const { profiles, projects, projectById, profileById, childrenOf } = useWorkspace();
   const [period, setPeriod] = useState<Period>("mes");
+  const [off, setOff] = useState(0);
   const [from, setFrom] = useState(toISO(todayT() - 30 * DAY));
   const [to, setTo] = useState(toISO(todayT()));
   const [tip, setTip] = useState<{ x: number; y: number; html: [string, string] } | null>(null);
@@ -54,7 +65,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
     return () => ro.disconnect();
   }, []);
 
-  const [a, b] = range(period, from, to);
+  const [a, b] = range(period, off, from, to);
 
   const data = useMemo(() => {
     const per = new Map<string, Map<string, number>>();
@@ -98,19 +109,26 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
     <div className="mgr">
       <div className="mgr-tools">
         <div className="seg">
-          {([["mes", "Este mês"], ["mes-passado", "Mês passado"], ["trimestre", "Trimestre"], ["ano", "Ano"], ["custom", "Personalizado"]] as [Period, string][]).map(([k, l]) => (
-            <button key={k} className={period === k ? "on" : ""} onClick={() => setPeriod(k)}>{l}</button>
+          {([["mes", "Mês"], ["trimestre", "Trimestre"], ["ano", "Ano"], ["custom", "Personalizado"]] as [Period, string][]).map(([k, l]) => (
+            <button key={k} className={period === k ? "on" : ""} onClick={() => { setPeriod(k); setOff(0); }}>{l}</button>
           ))}
         </div>
-        {period === "custom" && (
-          <>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        {period === "custom" ? (
+          <div className="mgr-dates">
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="De" />
             <span className="muted">até</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          </>
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Até" />
+          </div>
+        ) : (
+          <div className="mgr-step">
+            <button className="tool" onClick={() => setOff(off - 1)} aria-label="Período anterior"><ChevronLeft size={16} /></button>
+            <b>{rotuloPeriodo(period, a)}</b>
+            <button className="tool" onClick={() => setOff(off + 1)} aria-label="Próximo período"><ChevronRight size={16} /></button>
+            {off !== 0 && <button className="tool mgr-now" onClick={() => setOff(0)}>Atual</button>}
+          </div>
         )}
         <span className="grow" />
-        <span className="muted mgr-sum">{fmtFull(toISO(a))} a {fmtFull(toISO(b))} · {fmtHours(totH)} registradas</span>
+        <span className="muted mgr-sum">{fmtFull(toISO(a))} a {fmtFull(toISO(b))} · <b>{fmtHours(totH)}</b> registradas</span>
       </div>
 
       <section className="mgr-card">

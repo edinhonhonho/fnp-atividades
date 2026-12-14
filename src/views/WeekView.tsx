@@ -42,7 +42,7 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
 
   const w4 = w0 + 4 * DAY; // só dias úteis (seg–sex)
   const { itens, lanes, semData } = useMemo(() => {
-    type It = { t: Task; s: number; e: number; marco: boolean; rot: string; ini: number; fim: number };
+    type It = { t: Task; s: number; e: number; marco: boolean; rot: string; ini: number; fim: number; prazoEm?: number };
     const list: It[] = [];
     const sem: Task[] = [];
     for (const t of folhas) {
@@ -50,9 +50,11 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
       if (a == null && b == null && d == null) { sem.push(t); continue; }
       if (a != null && b != null) {
         const lo = Math.min(a, b), hi = Math.max(a, b);
-        if (hi >= w0 && lo <= w4) list.push({ t, s: Math.max(lo, w0), e: Math.min(hi, w4), marco: false, rot: "", ini: lo, fim: hi });
-        if (d != null && (d < lo || d > hi) && d >= w0 && d <= w4) list.push({ t, s: d, e: d, marco: true, rot: "Prazo", ini: d, fim: d });
-        else if (d != null && d === hi) { /* prazo coincide com o fim da barra */ }
+        const barra = hi >= w0 && lo <= w4;
+        // prazo depois do fim: a barra continua tracejada até a bandeira do prazo
+        const prazoEm = barra && d != null && d > hi && d <= w4 ? d : undefined;
+        if (barra) list.push({ t, s: Math.max(lo, w0), e: Math.min(hi, w4), marco: false, rot: "", ini: lo, fim: hi, prazoEm });
+        if (d != null && d < lo && d >= w0 && d <= w4) list.push({ t, s: d, e: d, marco: true, rot: "Prazo", ini: d, fim: d });
         continue;
       }
       // sem início e fim completos: só marcos
@@ -64,10 +66,11 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
     list.sort((x, y) => x.s - y.s || y.e - x.e || nome(x.t).localeCompare(nome(y.t), "pt-BR"));
     const fim: number[] = [];
     const itens = list.map((it) => {
+      const ate = Math.max(it.e, it.prazoEm ?? 0);
       let lane = fim.findIndex((v) => v < it.s);
       if (lane < 0) lane = fim.length;
-      fim[lane] = it.e;
-      return { ...it, lane, c0: Math.round((it.s - w0) / DAY), span: Math.round((it.e - it.s) / DAY) + 1 };
+      fim[lane] = ate;
+      return { ...it, lane, c0: Math.round((it.s - w0) / DAY), span: Math.round((ate - it.s) / DAY) + 1, barSpan: Math.round((it.e - it.s) / DAY) + 1 };
     });
     return { itens, lanes: Math.max(fim.length, 1), semData: sem };
   }, [folhas, w0, w4, profileById]);
@@ -112,20 +115,40 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
               const cw = (gridRef.current?.querySelector(".wk-col") as HTMLElement | null)?.getBoundingClientRect().width ?? 150;
               setDrag({ id: t.id, x0: e.clientX, dd: 0, cw });
             };
+            const comPrazo = it.prazoEm != null;
+            const titulo = it.marco ? `${t.title} · ${it.rot.toLowerCase()} ${dm(it.s)}` : `${t.title} · ${dm(it.ini)} → ${dm(it.fim)}${comPrazo ? ` · prazo ${dm(it.prazoEm!)}` : ""}`;
             return (
               <div
                 key={t.id + n}
-                className={`wk-ev${it.marco ? " marco" : ""}${t.status === "done" ? " done" : ""}${movendo ? " dragging" : ""}${esq ? " cl" : ""}${dir ? " cr" : ""}`}
-                style={{ gridColumn: `${it.c0 + 1} / span ${it.span}`, gridRow: it.lane + 1, ["--c" as string]: cor, transform: movendo ? `translateX(${drag!.dd * drag!.cw}px)` : undefined }}
-                title={it.marco ? `${t.title} · ${it.rot.toLowerCase()} ${dm(it.s)}` : `${t.title} · ${dm(it.ini)} → ${dm(it.fim)}`}
+                className={`wk-ev${it.marco ? " marco" : ""}${comPrazo ? " cp" : ""}${t.status === "done" ? " done" : ""}${movendo ? " dragging" : ""}${esq ? " cl" : ""}${dir ? " cr" : ""}`}
+                style={{ gridColumn: `${it.c0 + 1} / span ${it.span}`, gridRow: it.lane + 1, ["--c" as string]: cor, ["--n" as string]: it.span, transform: movendo ? `translateX(${drag!.dd * drag!.cw}px)` : undefined }}
+                title={titulo}
                 onPointerDown={down}
               >
-                {it.marco ? <Flag size={13} className="wk-fl" /> : null}
-                <div className="wk-tx">
-                  <span className="wk-ev-t">{t.title || "Sem título"}</span>
-                  <span className="wk-ev-d">{it.marco ? `${it.rot} · ${dm(it.s)}` : `${esq ? "◂ " : ""}${dm(it.ini)} → ${dm(it.fim)}${dir ? " ▸" : ""}`}</span>
-                </div>
-                <span className="wk-av">{donos.slice(0, 3).map((id) => <Avatar key={id} p={profileById.get(id)} size={20} />)}</span>
+                {comPrazo ? (
+                  <>
+                    <div className="wk-bar" style={{ gridColumn: `1 / span ${it.barSpan}` }}>
+                      <div className="wk-tx">
+                        <span className="wk-ev-t">{t.title || "Sem título"}</span>
+                        <span className="wk-ev-d">{`${esq ? "◂ " : ""}${dm(it.ini)} → ${dm(it.fim)}`}</span>
+                      </div>
+                      <span className="wk-av">{donos.slice(0, 3).map((id) => <Avatar key={id} p={profileById.get(id)} size={20} />)}</span>
+                    </div>
+                    <div className="wk-due" style={{ gridColumn: `${it.barSpan + 1} / -1` }}>
+                      <span className="wk-line" />
+                      <span className="wk-flag"><Flag size={12} /> Prazo · {dm(it.prazoEm!)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {it.marco ? <Flag size={13} className="wk-fl" /> : null}
+                    <div className="wk-tx">
+                      <span className="wk-ev-t">{it.marco ? `Prazo: ${t.title || "Sem título"}` : t.title || "Sem título"}</span>
+                      <span className="wk-ev-d">{it.marco ? `${it.rot} · ${dm(it.s)}` : `${esq ? "◂ " : ""}${dm(it.ini)} → ${dm(it.fim)}${dir ? " ▸" : ""}`}</span>
+                    </div>
+                    <span className="wk-av">{donos.slice(0, 3).map((id) => <Avatar key={id} p={profileById.get(id)} size={20} />)}</span>
+                  </>
+                )}
               </div>
             );
           })}
