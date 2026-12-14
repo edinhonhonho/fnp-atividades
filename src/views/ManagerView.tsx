@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
-import { DAY, businessDays, fmtFull, fmtHours, isLate, toISO, toT, todayT } from "../lib/dates";
+import { DAY, businessDays, fmtFull, fmtHours, toISO, toT, todayT } from "../lib/dates";
 import { Avatar, displayName } from "../components/ui";
 import "./manager.css";
 
@@ -88,8 +88,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   }, [tasks, a, b, profiles, projects, projectById, profileById, childrenOf]);
 
   const totH = data.stacks.reduce((s, x) => s + x.h, 0);
-  const topProj = data.projIds.map((id) => [id, data.stacks.reduce((s, x) => s + (x.m.get(id) ?? 0), 0)] as const).sort((x, y) => y[1] - x[1])[0];
-  const late = tasks.filter((t) => isLate(t.due_date, t.status)).length;
 
   // geometria do gráfico
   const H = 420, padL = 44, padB = 52, padT = 8, plotH = H - padT - padB;
@@ -99,14 +97,11 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   return (
     <div className="mgr">
       <div className="mgr-tools">
-        <span className="muted">Período</span>
-        <select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
-          <option value="mes">Este mês</option>
-          <option value="mes-passado">Mês passado</option>
-          <option value="trimestre">Este trimestre</option>
-          <option value="ano">Este ano</option>
-          <option value="custom">Personalizado</option>
-        </select>
+        <div className="seg">
+          {([["mes", "Este mês"], ["mes-passado", "Mês passado"], ["trimestre", "Trimestre"], ["ano", "Ano"], ["custom", "Personalizado"]] as [Period, string][]).map(([k, l]) => (
+            <button key={k} className={period === k ? "on" : ""} onClick={() => setPeriod(k)}>{l}</button>
+          ))}
+        </div>
         {period === "custom" && (
           <>
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -114,18 +109,13 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </>
         )}
-      </div>
-
-      <div className="kpis">
-        <div className="kpi"><span>Horas registradas</span><b>{fmtHours(totH)}</b><small>{data.stacks.length} pessoas · {fmtFull(toISO(a))} a {fmtFull(toISO(b))}</small></div>
-        <div className="kpi"><span>Média por pessoa</span><b>{data.stacks.length ? fmtHours(totH / data.stacks.length) : "–"}</b><small>horas registradas no período</small></div>
-        <div className="kpi"><span>Projeto com mais horas</span><b className="ell">{topProj ? projectById.get(topProj[0])?.name ?? "Sem projeto" : "–"}</b><small>{topProj ? `${fmtHours(topProj[1])} · ${totH ? pct(topProj[1] / totH) : "0%"} do total` : ""}</small></div>
-        <div className="kpi"><span>Atividades atrasadas</span><b className={late ? "late" : ""}>{late}</b><small>abertas com prazo vencido</small></div>
+        <span className="grow" />
+        <span className="muted mgr-sum">{fmtFull(toISO(a))} a {fmtFull(toISO(b))} · {fmtHours(totH)} registradas</span>
       </div>
 
       <section className="mgr-card">
-        <h3>Percentual médio de dedicação por projeto ou frente de atuação</h3>
-        <p className="muted">Divisão das horas registradas por cada pessoa no período.</p>
+        <h3>Como cada pessoa divide o tempo entre os projetos</h3>
+        <p className="muted">Percentual das horas registradas por pessoa no período.</p>
         <div ref={box} className="chart-box" onMouseLeave={() => setTip(null)}>
           <svg width={w} height={H} fontFamily="Inter, system-ui, sans-serif" role="img" aria-label="Barras empilhadas de dedicação por pessoa">
             {[0, 25, 50, 75, 100].map((v) => {

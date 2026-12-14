@@ -39,3 +39,11 @@
 .tl-fold:hover { background: var(--hover-2); color: var(--ink); }
 .tl-bar.sum { cursor: pointer; height: 10px; top: 13px; border-radius: 2px; opacity: 0.9; }
 .tl-bar.sum .lbl { display: none; }
+.tl-nav { padding: 0 7px; display: inline-flex; align-items: center; }
+.tl { cursor: grab; scrollbar-width: thin; scrollbar-color: #b9c2cd transparent; overscroll-behavior-x: contain; }
+.tl.panning { cursor: grabbing; user-select: none; }
+.tl::-webkit-scrollbar { height: 12px; width: 12px; }
+.tl::-webkit-scrollbar-thumb { background: #c4ccd6; border-radius: 999px; border: 3px solid #fff; }
+.tl::-webkit-scrollbar-thumb:hover { background: #9aa6b4; }
+.tl-left, .tl-task { cursor: default; }
+.tl-bar { cursor: grab; }

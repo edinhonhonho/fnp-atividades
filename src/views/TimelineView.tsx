@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
 import { flatten, rootsOf } from "../lib/tree";
@@ -39,8 +39,20 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
   const W = days * dw;
   const x = (t: number) => ((t - lo) / DAY) * dw;
 
-  const scrollToday = () => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, x(T0) - 240); };
-  useEffect(() => scrollToday(), [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scrollToday = () => scroller.current?.scrollTo({ left: Math.max(0, x(T0) - 240), behavior: "smooth" });
+  const scrollBy = (dir: number) => { const el = scroller.current; if (el) el.scrollBy({ left: dir * Math.max(240, (el.clientWidth - LEFT) * 0.5), behavior: "smooth" }); };
+  // arrastar o fundo para navegar na horizontal
+  const pan = useRef<{ x0: number; l0: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const onPanDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest(".tl-bar, .tl-left, button, .tl-due")) return;
+    pan.current = { x0: e.clientX, l0: scroller.current?.scrollLeft ?? 0 };
+    setPanning(true);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onPanMove = (e: React.PointerEvent) => { if (pan.current && scroller.current) scroller.current.scrollLeft = pan.current.l0 - (e.clientX - pan.current.x0); };
+  const onPanUp = () => { pan.current = null; setPanning(false); };
+  useEffect(() => { if (scroller.current) scroller.current.scrollLeft = Math.max(0, x(T0) - 240); }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
     const m = new Map<string, Task[]>();
@@ -138,9 +150,11 @@ export function TimelineView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: st
             <button key={z} className={zoom === z ? "on" : ""} onClick={() => setZoom(z)}>{z === "dia" ? "Dias" : z === "semana" ? "Semanas" : "Meses"}</button>
           ))}
         </div>
+        <button className="tool tl-nav" onClick={() => scrollBy(-1)} aria-label="Voltar no tempo" title="Voltar no tempo"><ChevronLeft size={16} /></button>
         <button className="tool" onClick={scrollToday}>Hoje</button>
+        <button className="tool tl-nav" onClick={() => scrollBy(1)} aria-label="Avançar no tempo" title="Avançar no tempo"><ChevronRight size={16} /></button>
       </div>
-      <div className="tl" ref={scroller}>
+      <div className={`tl${panning ? " panning" : ""}`} ref={scroller} onPointerDown={onPanDown} onPointerMove={onPanMove} onPointerUp={onPanUp} onPointerCancel={onPanUp}>
         <div style={{ width: LEFT + W }}>
           <div className="tl-row tl-headrow">
             <div className="tl-left tl-hl">Atividade</div>

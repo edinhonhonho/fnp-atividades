@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, Leaf, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, TrafficCone, X } from "lucide-react";
+import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { AREAS, areasOf, type Area, type Profile } from "./lib/types";
@@ -11,6 +11,7 @@ import { Login } from "./components/Login";
 import { TaskPeek } from "./components/TaskPeek";
 import { QuickSearch } from "./components/QuickSearch";
 import { SettingsDialog, type SettingsTab } from "./components/SettingsDialog";
+import { Select } from "./components/Select";
 import { Avatar, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
 import { BoardView } from "./views/BoardView";
@@ -24,7 +25,7 @@ const VIEWS = [
   { key: "quadro", label: "Quadro", icon: Columns3 },
   { key: "semana", label: "Semana", icon: CalendarDays },
   { key: "linha-do-tempo", label: "Linha do tempo", icon: GanttChartSquare },
-  { key: "gestao", label: "Gestão", icon: BarChart3 },
+  { key: "dedicacao", label: "Dedicação", icon: BarChart3 },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"] | "financas" | "financas-projetos";
 
@@ -111,6 +112,7 @@ function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => vo
   const permitidas = areasOf(me);
   if (!permitidas.length) return <SemGerencia me={me} />;
   if (AREAS.some((a) => a.key === area) && !permitidas.includes(area as Area)) return <Navigate to={`/${permitidas[0]}/${view ?? "tabela"}`} replace />;
+  if (view === "gestao") return <Navigate to={`/${area}/dedicacao`} replace />;
   if (view === "financas") return <Navigate to={`/${area}/financas-projetos`} replace />;
   if (!AREAS.some((a) => a.key === area) || !(VIEWS.some((v) => v.key === view) || view === "financas" || view === "financas-projetos")) return <Navigate to="/mobilidade/tabela" replace />;
   return (
@@ -150,7 +152,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const areaInfo = AREAS.find((a) => a.key === area)!;
   const isFin = view === "financas" || view === "financas-projetos";
   const v = VIEWS.find((x) => x.key === view) ?? { key: "financas", label: "Finanças · Projetos" };
-  const isMgr = view === "gestao";
+  const isMgr = view === "dedicacao";
 
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -176,7 +178,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
         <div className="side-top">
           <div className="ws">
             <img className="ws-logo" src="/marca/icone-atividades.svg" alt="" />
-            <div><b>Atividades</b><small>Mobilidade e Meio Ambiente</small></div>
+            <div><b>Atividades</b><small>Controle de atividades</small></div>
             <button className="side-toggle" onClick={toggleSide} title="Recolher barra lateral (Ctrl+B)" aria-label="Recolher barra lateral"><PanelLeftClose size={17} /></button>
           </div>
         </div>
@@ -186,19 +188,23 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             Buscar
             <kbd className="kbd">Ctrl K</kbd>
           </button>
-          <div className="side-label">Gerências</div>
-          {AREAS.filter((a) => areasOf(me).includes(a.key)).map((a) => (
-            <NavLink key={a.key} to={`/${a.key}/${view}`} className={({ isActive }) => `nav${isActive || a.key === area ? " on" : ""}`}>
-              {a.key === "mobilidade" ? <TrafficCone /> : <Leaf />}
-              {a.short}
-            </NavLink>
-          ))}
+          <div className="side-label">Gerência</div>
+          {areasOf(me).length > 1 ? (
+            <Select
+              className="gsw"
+              value={area}
+              options={AREAS.filter((a) => areasOf(me).includes(a.key)).map((a) => ({ value: a.key, label: a.short, hint: a.label, dot: a.key === "mobilidade" ? "#2563b0" : "#1c8846" }))}
+              onChange={(v) => nav(`/${v}/${view}`)}
+            />
+          ) : (
+            <div className="gsw-one">{areaInfo.short}</div>
+          )}
 
           <div className="side-label">Atividades</div>
           {VIEWS.map((x) => (
             <NavLink key={x.key} to={`/${area}/${x.key}`} className={`nav${x.key === view ? " on" : ""}`}>
               <x.icon />
-              {x.key === "gestao" && !seeAll ? "Minha alocação" : x.label}
+              {x.label}
             </NavLink>
           ))}
 
@@ -228,7 +234,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           {!sideOpen && <button className="side-toggle open" onClick={toggleSide} title="Abrir barra lateral (Ctrl+B)" aria-label="Abrir barra lateral"><PanelLeftOpen size={17} /></button>}
           <span>{areaInfo.short}</span>
           <span className="sep">/</span>
-          <span style={{ color: "var(--ink)" }}>{v.key === "gestao" && !seeAll ? "Minha alocação" : v.label}</span>
+          <span style={{ color: "var(--ink)" }}>{v.label}</span>
           {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
           {!DEMO && !isFin && !ws.loading && ws.area === "mobilidade" && (ws.tasks.some((t) => t.notes === MARCA_EXEMPLO)
             ? <button className="ex-btn" onClick={() => { if (confirm("Remover todas as atividades de exemplo? As suas atividades reais não são afetadas.")) void ws.clearExamples(); }}>Remover exemplos</button>
@@ -238,7 +244,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           <div className="page-head">
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>
             <p className="page-sub">
-              {isFin ? "Orçamento dos projetos: quanto já foi gasto e quanto está planejado, por categoria." : isMgr ? (seeAll ? "Onde cada pessoa da equipe está alocando seu tempo." : "Como você está alocando o seu tempo.") : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
+              {isFin ? "Orçamento dos projetos: quanto já foi gasto e quanto está planejado, por categoria." : isMgr ? "Em quais projetos cada pessoa da equipe está dedicando as horas registradas." : seeAll ? `${areaInfo.label} · atividades, prazos e horas da equipe.` : `${areaInfo.label} · suas atividades, prazos e horas.`}
             </p>
           </div>
 
@@ -246,7 +252,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             {VIEWS.map((x) => (
               <NavLink key={x.key} to={`/${area}/${x.key}`} className={`vtab${x.key === view ? " on" : ""}`}>
                 <x.icon />
-                {x.key === "gestao" && !seeAll ? "Minha alocação" : x.label}
+                {x.label}
               </NavLink>
             ))}
             <span className="grow" />

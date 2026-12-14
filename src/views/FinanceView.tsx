@@ -331,7 +331,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   if (!projeto) {
     return (
       <div className="fin">
-        <div className="ftabs"><button className="more" onClick={onManageProjects}><Plus size={13} /> Criar projeto</button></div>
+        <div className="ftabs"><button className="ftab-add" onClick={onManageProjects}><Plus size={13} /> Criar projeto</button></div>
         <div className="empty">Nenhum projeto ainda. Crie projetos para controlar as finanças de cada um.</div>
       </div>
     );
@@ -541,13 +541,13 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   );
   return (
     <div className="fin">
-      <div className="ftabs">
+      <div className="ftabs" role="tablist">
         {ativos.map((p) => (
-          <button key={p.id} className={projeto.id === p.id ? "on" : ""} onClick={() => { irProjeto(p.id); setFiltroCat(""); setFiltroStatus("todos"); }}>
+          <button key={p.id} role="tab" aria-selected={projeto.id === p.id} className={`ftab${projeto.id === p.id ? " on" : ""}`} style={{ ["--tc" as string]: p.color }} onClick={() => { irProjeto(p.id); setFiltroCat(""); setFiltroStatus("todos"); }}>
             <i style={{ background: p.color }} />{p.name}
           </button>
         ))}
-        <button className="more" onClick={onManageProjects}><Plus size={13} /> Projetos</button>
+        <button className="ftab-add" onClick={onManageProjects} title="Criar ou editar projetos"><Plus size={13} /> Projeto</button>
         <span className="grow" />
         <button className="more export" onClick={expPop.open}><Download size={13} /> Exportar</button>
         {expPop.anchor && (
