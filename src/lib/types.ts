@@ -1,6 +1,6 @@
 export type Area = "mobilidade" | "meio-ambiente";
 export type Status = "todo" | "doing" | "review" | "done";
-export type Role = "membro" | "gerente" | "coordenador" | "admin";
+export type Role = "membro" | "gerente" | "coordenador";
 
 export interface Profile {
   id: string;
@@ -11,6 +11,8 @@ export interface Profile {
   /** Gerência da pessoa: define o que ela enxerga. Sem gerência (e sem ser gestor) = sem acesso. */
   gerencia: Area | null;
   role: Role;
+  /** Administrador do sistema (não é uma função): define funções e administradores. */
+  is_admin: boolean;
   capacity_hours: number;
   active: boolean;
 }
@@ -93,7 +95,7 @@ export const assigneesOf = (t: Pick<Task, "assignee_id"> & { assignee_ids?: stri
 export const normTask = (t: Task): Task => ({ ...t, assignee_ids: assigneesOf(t) });
 
 /** Gerentes, coordenadores e admin: indicam a gerência das pessoas. */
-export const isGestor = (p: { role: Role } | null | undefined) => !!p && p.role !== "membro";
+export const isGestor = (p: { role: Role; is_admin?: boolean } | null | undefined) => !!p && (p.role !== "membro" || !!p.is_admin);
 /** Gerências que a pessoa pode ver (espelha a regra do banco). */
 export const areasOf = (p: Profile | null | undefined): Area[] =>
   !p ? ["mobilidade", "meio-ambiente"] : p.gerencia ? [p.gerencia] : isGestor(p) ? ["mobilidade", "meio-ambiente"] : [];

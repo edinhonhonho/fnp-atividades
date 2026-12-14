@@ -18,7 +18,8 @@ export function demoData() {
     avatar_url: null,
     area: "mobilidade",
     gerencia: i === 0 || id === "u-edinho" ? null : "mobilidade",
-    role: i === 0 || id === "u-edinho" ? "gerente" : "membro",
+    role: i === 0 ? "gerente" : "membro",
+    is_admin: id === "u-edinho",
     capacity_hours: 40,
     active: true,
   }));
@@ -29,6 +30,7 @@ export function demoData() {
     pj("p-goo", "Google", "#e0a213", 2),
     pj("p-vit", "Vital", "#d1495b", 3),
     pj("p-core", "Core FNP", "#0f9fb0", 4),
+    { id: "p-clima", area: "meio-ambiente", name: "Clima e adaptação", color: "#1c8846", position: 5, archived: false },
   ];
   const T = todayT();
   const n = new Date(T);

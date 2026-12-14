@@ -17,6 +17,8 @@ interface Workspace {
   error: string | null;
   tasks: Task[];
   projects: Project[];
+  /** Projetos de todas as gerências que a pessoa pode ver (para a tela de configurações). */
+  allProjects: Project[];
   profiles: Profile[];
   childrenOf: Map<string, Task[]>;
   profileById: Map<string, Profile>;
@@ -53,6 +55,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
   const tasksRef = useRef<Task[]>([]);
   tasksRef.current = tasks;
   const [projects, setProjects] = useState<Project[]>([]);
+  const [allProjects, setAllProjects] = useState<Project[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       const d = demoRef.current!;
       setTasks(d.tasks.filter((t) => t.area === area));
       setProjects(d.projects.filter((p) => p.area === area));
+      setAllProjects(d.projects);
       setProfiles(d.profiles);
       setLoading(false);
       return;
@@ -79,14 +83,15 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
     (async () => {
       const [t, p, u] = await Promise.all([
         sb.from("tasks").select("*").eq("area", area),
-        sb.from("projects").select("*").eq("area", area).order("position"),
+        sb.from("projects").select("*").order("position"),
         sb.from("profiles").select("*").eq("active", true),
       ]);
       if (!alive) return;
       const err = t.error || p.error || u.error;
       if (err) setError("Não foi possível carregar os dados. Verifique sua conexão e recarregue a página.");
       setTasks(((t.data as Task[]) ?? []).map(normTask).filter(mine));
-      setProjects((p.data as Project[]) ?? []);
+      setAllProjects((p.data as Project[]) ?? []);
+      setProjects(((p.data as Project[]) ?? []).filter((x) => x.area === area));
       setProfiles((u.data as Profile[]) ?? []);
       setLoading(false);
     })();
@@ -98,9 +103,15 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         else if (mine(normTask(e.new as Task))) setTasks((l) => upsert(l, normTask(e.new as Task)));
         else setTasks((l) => l.filter((x) => x.id !== (e.new as Task).id)); // deixou de ser sua
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "projects", filter: `area=eq.${area}` }, (e) => {
-        if (e.eventType === "DELETE") setProjects((l) => l.filter((x) => x.id !== (e.old as Project).id));
-        else setProjects((l) => upsert(l, e.new as Project).sort((a, b) => a.position - b.position));
+      .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, (e) => {
+        if (e.eventType === "DELETE") {
+          setProjects((l) => l.filter((x) => x.id !== (e.old as Project).id));
+          setAllProjects((l) => l.filter((x) => x.id !== (e.old as Project).id));
+        } else {
+          const n = e.new as Project;
+          setAllProjects((l) => upsert(l, n).sort((a, b) => a.position - b.position));
+          setProjects((l) => (n.area === area ? upsert(l, n).sort((a, b) => a.position - b.position) : l.filter((x) => x.id !== n.id)));
+        }
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (e) => {
         if (e.eventType !== "DELETE") setProfiles((l) => upsert(l, e.new as Profile));
@@ -314,51 +325,70 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
 
   const createProject = useCallback(
     async (name: string, color: string, gerencia: Area = area) => {
-      const row: Project = { id: crypto.randomUUID(), area: gerencia, name, color, position: projects.length, archived: false };
+      const row: Project = { id: crypto.randomUUID(), area: gerencia, name, color, position: allProjects.length, archived: false };
       const aqui = gerencia === area;
+      setAllProjects((l) => [...l, row]);
       if (aqui) setProjects((l) => [...l, row]);
       if (DEMO) return;
       const { error } = await supabase!.from("projects").insert(row);
       if (error) {
+        setAllProjects((l) => l.filter((x) => x.id !== row.id));
         if (aqui) setProjects((l) => l.filter((x) => x.id !== row.id));
         fail("Não foi possível criar o projeto.", error);
-      } else if (!aqui) toast(`Projeto criado em ${gerencia === "mobilidade" ? "Mobilidade Urbana" : "Meio Ambiente"}.`);
+      }
     },
-    [area, projects.length, fail, toast],
+    [area, allProjects.length, fail],
   );
 
   const updateProject = useCallback(
     async (id: string, patch: Partial<Project>) => {
-      const antes = projects.find((x) => x.id === id);
-      if (patch.area && patch.area !== area) {
-        // muda de gerência: o projeto e suas atividades saem desta gerência
-        setProjects((l) => l.filter((x) => x.id !== id));
-        setTasks((l) => l.filter((t) => t.project_id !== id));
-        toast(`Projeto movido para ${patch.area === "mobilidade" ? "Mobilidade Urbana" : "Meio Ambiente"}.`);
-        if (DEMO) return;
-        const { error } = await supabase!.from("projects").update(patch).eq("id", id);
-        if (error) { if (antes) setProjects((l) => [...l, antes]); fail("Não foi possível mover o projeto de gerência.", error); return; }
-        await supabase!.from("tasks").update({ area: patch.area }).eq("project_id", id);
-        return;
+      const antes = allProjects.find((x) => x.id === id);
+      if (!antes) return;
+      const depois = { ...antes, ...patch };
+      const reaplica = (l: Project[]) => (depois.area === area ? (l.some((x) => x.id === id) ? l.map((x) => (x.id === id ? depois : x)) : [...l, depois]) : l.filter((x) => x.id !== id));
+      setAllProjects((l) => l.map((x) => (x.id === id ? depois : x)));
+      setProjects(reaplica);
+      if (patch.area && patch.area !== antes.area) {
+        // as atividades do projeto acompanham a gerência
+        if (patch.area !== area) setTasks((l) => l.filter((t) => t.project_id !== id));
+        else if (DEMO) setTasks((l) => l);
+        if (!DEMO) {
+          // o banco recusa mover para uma gerência que a pessoa não enxerga
+        }
       }
-      setProjects((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
       if (DEMO) return;
       const { error } = await supabase!.from("projects").update(patch).eq("id", id);
-      if (error) fail("Não foi possível salvar o projeto.", error);
+      if (error) {
+        setAllProjects((l) => l.map((x) => (x.id === id ? antes : x)));
+        setProjects((l) => (antes.area === area ? (l.some((x) => x.id === id) ? l.map((x) => (x.id === id ? antes : x)) : [...l, antes]) : l.filter((x) => x.id !== id)));
+        fail("Não foi possível salvar o projeto.", error);
+        return;
+      }
+      if (patch.area && patch.area !== antes.area) {
+        await supabase!.from("tasks").update({ area: patch.area }).eq("project_id", id);
+        if (patch.area === area) {
+          const { data } = await supabase!.from("tasks").select("*").eq("project_id", id);
+          setTasks((l) => ((data as Task[]) ?? []).map(normTask).reduce((acc, t) => upsert(acc, t), l));
+        }
+      }
     },
-    [area, projects, fail, toast],
+    [area, allProjects, fail],
   );
 
   const deleteProject = useCallback(
     async (id: string) => {
-      const antes = projects.find((x) => x.id === id);
+      const antes = allProjects.find((x) => x.id === id);
+      setAllProjects((l) => l.filter((x) => x.id !== id));
       setProjects((l) => l.filter((x) => x.id !== id));
       setTasks((l) => l.map((t) => (t.project_id === id ? { ...t, project_id: null } : t)));
       if (DEMO) return;
       const { error } = await supabase!.from("projects").delete().eq("id", id);
-      if (error) { if (antes) setProjects((l) => [...l, antes]); fail("Não foi possível excluir o projeto.", error); }
+      if (error) {
+        if (antes) { setAllProjects((l) => [...l, antes]); if (antes.area === area) setProjects((l) => [...l, antes]); }
+        fail("Não foi possível excluir o projeto.", error);
+      }
     },
-    [projects, fail],
+    [allProjects, area, fail],
   );
 
   const updateProfile = useCallback(
@@ -380,6 +410,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       error,
       tasks,
       projects,
+      allProjects,
       profiles,
       childrenOf: childrenMap(tasks),
       profileById: new Map(profiles.map((p) => [p.id, p])),
@@ -395,7 +426,7 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       updateProfile,
       toast,
     }),
-    [area, me, seeAll, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, deleteProject, updateProfile, toast],
+    [area, me, seeAll, loading, error, tasks, projects, allProjects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, deleteProject, updateProfile, toast],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

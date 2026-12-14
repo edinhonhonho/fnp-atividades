@@ -4,21 +4,25 @@ import { useWorkspace } from "../lib/store";
 import { AREAS, isGestor, type Area, type Role } from "../lib/types";
 import { Avatar, displayName } from "./ui";
 import { ProjectsPanel } from "./ProjectsDialog";
+import { Select } from "./Select";
 import "./dialog.css";
 
-export const ROLE_LABEL: Record<Role, string> = { membro: "Membro", gerente: "Gerente", coordenador: "Coordenador(a)", admin: "Administrador(a)" };
+export const ROLE_LABEL: Record<Role, string> = { membro: "Membro", gerente: "Gerente", coordenador: "Coordenador(a)" };
 const ROLE_HELP: Record<Role, string> = {
   membro: "Vê e edita tudo da sua gerência, como todo mundo.",
   gerente: "Indica a gerência das pessoas e gerencia os projetos.",
   coordenador: "Indica a gerência das pessoas e gerencia os projetos.",
-  admin: "Também define quem é gerente ou coordenador.",
 };
 
 export type SettingsTab = "projetos" | "membros";
 
+function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={`sw-t${on ? " on" : ""}`} onClick={() => onChange(!on)}><i /></button>;
+}
+
 function MembersPanel() {
   const { me, profiles, updateProfile } = useWorkspace();
-  const isAdmin = !me || me.role === "admin";
+  const isAdmin = !me || !!me.is_admin;
   const gestor = !me || isGestor(me);
   const [q, setQ] = useState("");
   const [f, setF] = useState<"todos" | "aguardando" | Area>("todos");
@@ -31,23 +35,33 @@ function MembersPanel() {
     .sort((a, b) => Number(aguarda(b)) - Number(aguarda(a)));
   const short = (a: Area | null) => AREAS.find((x) => x.key === a)?.short;
   const nDe = (a: Area) => team.filter((p) => p.gerencia === a || (!p.gerencia && isGestor(p))).length;
+  const filtros: { k: "todos" | "aguardando" | Area; l: string; n: number; warn?: boolean }[] = [
+    { k: "todos", l: "Todos", n: team.length },
+    ...AREAS.map((a) => ({ k: a.key as Area, l: a.short, n: nDe(a.key) })),
+    { k: "aguardando", l: "Sem gerência", n: nAguarda, warn: nAguarda > 0 },
+  ];
+  const optsGer = (p: (typeof team)[number]) => [
+    { value: "", label: isGestor(p) ? "Todas as gerências" : "Sem gerência", hint: isGestor(p) ? "Vê Mobilidade e Meio Ambiente" : "Não vê nada até indicar" },
+    ...AREAS.map((a) => ({ value: a.key as string, label: a.short, hint: "Vê só atividades e finanças desta gerência" })),
+  ];
+  const optsFun = (Object.keys(ROLE_LABEL) as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r], hint: ROLE_HELP[r] }));
 
   return (
     <div className="pnl">
-      <div className="pp-tools">
-        <label className="pp-search"><Search size={14} /><input placeholder="Buscar por nome ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <div className="seg">
-          <button className={f === "todos" ? "on" : ""} onClick={() => setF("todos")}>Todos <i>{team.length}</i></button>
-          <button className={f === "aguardando" ? "on" : ""} onClick={() => setF("aguardando")}>Aguardando <i className={nAguarda ? "warn" : ""}>{nAguarda}</i></button>
-          {AREAS.map((a) => <button key={a.key} className={f === a.key ? "on" : ""} onClick={() => setF(a.key)}>{a.short} <i>{nDe(a.key)}</i></button>)}
-        </div>
+      <label className="pp-search"><Search size={14} /><input placeholder="Buscar por nome ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      <div className="chips">
+        {filtros.map((x) => (
+          <button key={x.k} className={`chip${f === x.k ? " on" : ""}${x.warn ? " warn" : ""}`} onClick={() => setF(x.k)}>
+            {x.l}<span>{x.n}</span>
+          </button>
+        ))}
       </div>
 
       <div className="pp-table">
-        <div className="pp-th"><span>Pessoa</span><span>Gerência</span><span>Função</span></div>
+        <div className={`pp-th${isAdmin ? " adm" : ""}`}><span>Pessoa</span><span>Gerência</span><span>Função</span>{isAdmin && <span>Administrador</span>}</div>
         {lista.length === 0 && <div className="pnl-vazio"><Users size={22} /><b>Ninguém encontrado</b><span>Tente outro nome ou limpe o filtro.</span></div>}
         {lista.map((p) => (
-          <div key={p.id} className={`pp${aguarda(p) ? " wait" : ""}`}>
+          <div key={p.id} className={`pp${isAdmin ? " adm" : ""}${aguarda(p) ? " wait" : ""}`}>
             <div className="pp-who">
               <Avatar p={p} size={34} />
               <div className="pp-nm">
@@ -56,29 +70,27 @@ function MembersPanel() {
               </div>
             </div>
             <div>
-              {gestor ? (
-                <select value={p.gerencia ?? ""} onChange={(e) => void updateProfile(p.id, { gerencia: (e.target.value || null) as Area | null })} aria-label="Gerência">
-                  <option value="">{isGestor(p) ? "Todas as gerências" : "Sem gerência"}</option>
-                  {AREAS.map((a) => <option key={a.key} value={a.key}>{a.short}</option>)}
-                </select>
-              ) : aguarda(p) ? <span className="pp-chip">Aguardando</span> : <span>{short(p.gerencia) ?? "Todas as gerências"}</span>}
-              {gestor && aguarda(p) && <span className="pp-chip">Aguardando gerência</span>}
+              {gestor
+                ? <Select value={p.gerencia ?? ""} options={optsGer(p)} onChange={(v) => void updateProfile(p.id, { gerencia: (v || null) as Area | null })} className={aguarda(p) ? "warn" : ""} />
+                : <span>{short(p.gerencia) ?? "Todas as gerências"}</span>}
             </div>
             <div>
-              {isAdmin ? (
-                <select value={p.role} aria-label="Função" onChange={async (e) => {
-                  const role = e.target.value as Role;
-                  if (p.id === me?.id) {
-                    if (role !== "admin" && !team.some((x) => x.id !== p.id && x.role === "admin") && !confirm("Você é o único administrador. Se mudar a sua, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
-                    if (role !== "admin" && !confirm(`Mudar a sua função para “${ROLE_LABEL[role]}”? Você perde o acesso a esta tela.`)) return;
-                    await updateProfile(p.id, { role });
-                    setTimeout(() => location.reload(), 600);
-                  } else void updateProfile(p.id, { role });
-                }}>
-                  {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                </select>
-              ) : <span className={`pp-role${isGestor(p) ? " g" : ""}`}>{ROLE_LABEL[p.role]}</span>}
+              {isAdmin
+                ? <Select value={p.role} options={optsFun} onChange={(v) => void updateProfile(p.id, { role: v as Role })} />
+                : <span className={`pp-role${p.role !== "membro" ? " g" : ""}`}>{ROLE_LABEL[p.role]}</span>}
             </div>
+            {isAdmin && (
+              <div>
+                <Switch on={p.is_admin} label="Administrador" onChange={async (v) => {
+                  if (p.id === me?.id && !v) {
+                    if (!team.some((x) => x.id !== p.id && x.is_admin) && !confirm("Você é o único administrador. Se deixar de ser, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
+                    if (!confirm("Deixar de ser administrador? Você perde o acesso a estas opções.")) return;
+                    await updateProfile(p.id, { is_admin: false });
+                    setTimeout(() => location.reload(), 600);
+                  } else void updateProfile(p.id, { is_admin: v });
+                }} />
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -88,7 +100,7 @@ function MembersPanel() {
 }
 
 export function SettingsDialog({ onClose, tab: inicial = "projetos" }: { onClose: () => void; tab?: SettingsTab }) {
-  const { me, projects, profiles } = useWorkspace();
+  const { me, allProjects, profiles } = useWorkspace();
   const [tab, setTab] = useState<SettingsTab>(inicial);
   const nAguarda = profiles.filter((p) => p.active && !p.gerencia && !isGestor(p)).length;
   useEffect(() => {
@@ -99,7 +111,7 @@ export function SettingsDialog({ onClose, tab: inicial = "projetos" }: { onClose
   const titulo = tab === "projetos" ? "Projetos" : "Membros";
   const sub = tab === "projetos"
     ? "Servem de filtro nas atividades e de base para as finanças. Mover um projeto de gerência leva junto as atividades e as finanças dele."
-    : "Todo mundo tem o mesmo nível: vê e edita tudo da própria gerência. Quem ainda não tem gerência não vê nada até ser indicada." + (me?.role === "admin" ? " Como administrador, você também define quem é gerente ou coordenador." : "");
+    : "Todo mundo tem o mesmo nível: vê e edita tudo da própria gerência. Quem ainda não tem gerência não vê nada até ser indicada." + (me?.is_admin ? " Como administrador, você também define a função de cada pessoa e quem é administrador." : "");
   return (
     <>
       <div className="dlg-scrim" onClick={onClose} />
@@ -107,16 +119,16 @@ export function SettingsDialog({ onClose, tab: inicial = "projetos" }: { onClose
         <aside className="set-side">
           <h2>Configurações</h2>
           <button className={`set-tab${tab === "projetos" ? " on" : ""}`} onClick={() => setTab("projetos")}>
-            <FolderKanban size={16} /> Projetos <span className="set-n">{projects.filter((p) => !p.archived).length}</span>
+            <FolderKanban size={16} /> Projetos <span className="set-n">{allProjects.filter((p) => !p.archived).length}</span>
           </button>
           <button className={`set-tab${tab === "membros" ? " on" : ""}`} onClick={() => setTab("membros")}>
             <Users size={16} /> Membros {nAguarda > 0 && isGestor(me) ? <span className="set-n warn">{nAguarda}</span> : <span className="set-n">{profiles.filter((p) => p.active).length}</span>}
           </button>
           <div className="set-me2">
             <Avatar p={me} size={30} />
-            <div><b>{displayName(me)}</b><small>{ROLE_LABEL[me?.role ?? "membro"]}{me?.gerencia ? ` · ${AREAS.find((x) => x.key === me.gerencia)?.short}` : ""}</small></div>
+            <div><b>{displayName(me)}</b><small>{ROLE_LABEL[me?.role ?? "membro"]}{me?.is_admin ? " · Administrador" : ""}{me?.gerencia ? ` · ${AREAS.find((x) => x.key === me.gerencia)?.short}` : ""}</small></div>
           </div>
-          <p className="set-help">{ROLE_HELP[me?.role ?? "membro"]}</p>
+          <p className="set-help">{ROLE_HELP[me?.role ?? "membro"]}{me?.is_admin ? " Como administrador, também define funções e administradores." : ""}</p>
         </aside>
         <section className="set-main">
           <header>
