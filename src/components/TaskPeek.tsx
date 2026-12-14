@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar, ChevronsRight, CircleDot, Clock, CornerLeftUp, Flag, Plus, Tag, Trash2, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
+import { MARCA_EXEMPLO } from "../lib/exemplos";
 import { STATUSES, type Task } from "../lib/types";
 import { AUTO_KEY, autoStatusOn, leavesUnder } from "../lib/tree";
 import { fmtHours } from "../lib/dates";
@@ -97,8 +98,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
               </label>
             )}
           </div>
-          <TextBlock label="Descrição" value={t.description} placeholder="O que precisa ser feito, entregas, contexto…" onSave={(v) => updateTask(t.id, { description: v })} />
-          <TextBlock label="Observação" value={t.notes} placeholder="Pendências, links, anotações…" onSave={(v) => updateTask(t.id, { notes: v })} />
+          <TextBlock label="Observações" value={t.notes === MARCA_EXEMPLO ? "" : t.notes} placeholder="Contexto, pendências, links, anotações…" onSave={(v) => updateTask(t.id, { notes: v })} />
           <p className="peek-meta">
             Criada por {displayName(profileById.get(t.created_by ?? ""))} em {new Date(t.created_at).toLocaleDateString("pt-BR")}
             {t.updated_at !== t.created_at && <> · editada {new Date(t.updated_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}{t.updated_by ? ` por ${displayName(profileById.get(t.updated_by)).split(" ")[0]}` : ""}</>}
