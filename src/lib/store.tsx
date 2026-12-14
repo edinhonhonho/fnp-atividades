@@ -26,7 +26,8 @@ interface Workspace {
   deleteTask: (id: string) => Promise<void>;
   seedExamples: () => Promise<void>;
   clearExamples: () => Promise<void>;
-  createProject: (name: string, color: string) => Promise<void>;
+  createProject: (name: string, color: string, gerencia?: Area) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
   updateProject: (id: string, patch: Partial<Project>) => Promise<void>;
   updateProfile: (id: string, patch: Partial<Profile>) => Promise<void>;
   toast: (msg: string) => void;
@@ -312,27 +313,52 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
   );
 
   const createProject = useCallback(
-    async (name: string, color: string) => {
-      const row: Project = { id: crypto.randomUUID(), area, name, color, position: projects.length, archived: false };
-      setProjects((l) => [...l, row]);
+    async (name: string, color: string, gerencia: Area = area) => {
+      const row: Project = { id: crypto.randomUUID(), area: gerencia, name, color, position: projects.length, archived: false };
+      const aqui = gerencia === area;
+      if (aqui) setProjects((l) => [...l, row]);
       if (DEMO) return;
       const { error } = await supabase!.from("projects").insert(row);
       if (error) {
-        setProjects((l) => l.filter((x) => x.id !== row.id));
+        if (aqui) setProjects((l) => l.filter((x) => x.id !== row.id));
         fail("Não foi possível criar o projeto.", error);
-      }
+      } else if (!aqui) toast(`Projeto criado em ${gerencia === "mobilidade" ? "Mobilidade Urbana" : "Meio Ambiente"}.`);
     },
-    [area, projects.length, fail],
+    [area, projects.length, fail, toast],
   );
 
   const updateProject = useCallback(
     async (id: string, patch: Partial<Project>) => {
+      const antes = projects.find((x) => x.id === id);
+      if (patch.area && patch.area !== area) {
+        // muda de gerência: o projeto e suas atividades saem desta gerência
+        setProjects((l) => l.filter((x) => x.id !== id));
+        setTasks((l) => l.filter((t) => t.project_id !== id));
+        toast(`Projeto movido para ${patch.area === "mobilidade" ? "Mobilidade Urbana" : "Meio Ambiente"}.`);
+        if (DEMO) return;
+        const { error } = await supabase!.from("projects").update(patch).eq("id", id);
+        if (error) { if (antes) setProjects((l) => [...l, antes]); fail("Não foi possível mover o projeto de gerência.", error); return; }
+        await supabase!.from("tasks").update({ area: patch.area }).eq("project_id", id);
+        return;
+      }
       setProjects((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
       if (DEMO) return;
       const { error } = await supabase!.from("projects").update(patch).eq("id", id);
       if (error) fail("Não foi possível salvar o projeto.", error);
     },
-    [fail],
+    [area, projects, fail, toast],
+  );
+
+  const deleteProject = useCallback(
+    async (id: string) => {
+      const antes = projects.find((x) => x.id === id);
+      setProjects((l) => l.filter((x) => x.id !== id));
+      setTasks((l) => l.map((t) => (t.project_id === id ? { ...t, project_id: null } : t)));
+      if (DEMO) return;
+      const { error } = await supabase!.from("projects").delete().eq("id", id);
+      if (error) { if (antes) setProjects((l) => [...l, antes]); fail("Não foi possível excluir o projeto.", error); }
+    },
+    [projects, fail],
   );
 
   const updateProfile = useCallback(
@@ -365,10 +391,11 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       clearExamples,
       createProject,
       updateProject,
+      deleteProject,
       updateProfile,
       toast,
     }),
-    [area, me, seeAll, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, updateProfile, toast],
+    [area, me, seeAll, loading, error, tasks, projects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, deleteProject, updateProfile, toast],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

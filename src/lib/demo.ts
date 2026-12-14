@@ -28,8 +28,7 @@ export function demoData() {
     pj("p-amb", "AMB", "#2563b0", 1),
     pj("p-goo", "Google", "#e0a213", 2),
     pj("p-vit", "Vital", "#d1495b", 3),
-    pj("p-adm", "Administrativo", "#8a5cc2", 4),
-    pj("p-core", "Core FNP", "#0f9fb0", 5),
+    pj("p-core", "Core FNP", "#0f9fb0", 4),
   ];
   const T = todayT();
   const n = new Date(T);
@@ -64,8 +63,8 @@ export function demoData() {
     task("Oficina Vital – Campinas", "p-vit", "u-joao", "doing", 6, 12, 13, 22),
     task("Planejamento anual da gerência", "p-core", "u-joao", "todo", 14, 26, 27, 28),
     task("Nota técnica sobre financiamento do transporte", "p-amb", "u-lucas", "doing", 0, 20, 21, 46),
-    task("Prestação de contas trimestral", "p-adm", "u-lucas", "review", 5, 15, 16, 22),
-    task("Contratos e convênios", "p-adm", "u-mayumi", "doing", 0, 22, 23, 44),
+    task("Prestação de contas trimestral", "p-core", "u-lucas", "review", 5, 15, 16, 22),
+    task("Contratos e convênios", "p-core", "u-mayumi", "doing", 0, 22, 23, 44),
     task("Levantamento de dados municipais – Mutirão", "p-mut", "u-isabela", "doing", 0, 24, 25, 62),
     task("Encontro de prefeitos – pauta de clima", "p-vit", "u-isabela", "todo", 10, 14, 15, 20),
     task("Apoio técnico AMB", "p-amb", "u-isabela", "done", 1, 6, 6, 20),
