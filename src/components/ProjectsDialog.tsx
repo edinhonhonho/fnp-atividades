@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, FolderKanban, Plus, Trash2 } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { AREAS, PROJECT_COLORS, areasOf, isGestor, type Area, type Project } from "../lib/types";
 import "./dialog.css";
@@ -56,6 +56,7 @@ export function ProjectsPanel() {
   const ativos = projects.filter((p) => !p.archived);
   const arquivados = projects.filter((p) => p.archived);
   const nAtiv = (p: Project) => tasks.filter((t) => t.project_id === p.id).length;
+  const nFeitas = (p: Project) => tasks.filter((t) => t.project_id === p.id && t.status === "done").length;
   const short = (a: Area) => AREAS.find((x) => x.key === a)?.short ?? a;
 
   const linha = (p: Project) => (
@@ -68,7 +69,10 @@ export function ProjectsPanel() {
             {permitidas.map((a) => <option key={a} value={a}>{short(a)}</option>)}
           </select>
         )}
-        <span className="muted pj-n">{nAtiv(p)} {nAtiv(p) === 1 ? "atividade" : "atividades"}</span>
+        <span className="pj-n" title={`${nFeitas(p)} de ${nAtiv(p)} concluídas`}>
+          <span className="pj-bar"><i style={{ width: `${nAtiv(p) ? (nFeitas(p) / nAtiv(p)) * 100 : 0}%`, background: p.color }} /></span>
+          {nFeitas(p)}/{nAtiv(p)} <small>concluídas</small>
+        </span>
         <button className="tool" title={p.archived ? "Reativar" : "Arquivar"} onClick={() => updateProject(p.id, { archived: !p.archived })}>
           {p.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
         </button>
@@ -99,7 +103,7 @@ export function ProjectsPanel() {
           </div>
 
           <div className="pnl-sec">{AREAS.find((a) => a.key === area)?.short} · {ativos.length} {ativos.length === 1 ? "projeto" : "projetos"}</div>
-          {ativos.length === 0 && <p className="muted pnl-empty">Nenhum projeto nesta gerência ainda.</p>}
+          {ativos.length === 0 && <div className="pnl-vazio"><FolderKanban size={22} /><b>Nenhum projeto nesta gerência</b><span>Escreva um nome acima e clique em Adicionar.</span></div>}
           {ativos.map(linha)}
 
           {arquivados.length > 0 && (

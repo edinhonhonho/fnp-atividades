@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderKanban, Search, Users, X } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { AREAS, isGestor, type Area, type Role } from "../lib/types";
@@ -30,21 +30,22 @@ function MembersPanel() {
     .filter((p) => !q.trim() || `${displayName(p)} ${p.email}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => Number(aguarda(b)) - Number(aguarda(a)));
   const short = (a: Area | null) => AREAS.find((x) => x.key === a)?.short;
+  const nDe = (a: Area) => team.filter((p) => p.gerencia === a || (!p.gerencia && isGestor(p))).length;
 
   return (
     <div className="pnl">
       <div className="pp-tools">
         <label className="pp-search"><Search size={14} /><input placeholder="Buscar por nome ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <div className="seg">
-          <button className={f === "todos" ? "on" : ""} onClick={() => setF("todos")}>Todos</button>
-          <button className={f === "aguardando" ? "on" : ""} onClick={() => setF("aguardando")}>Aguardando{nAguarda ? ` · ${nAguarda}` : ""}</button>
-          {AREAS.map((a) => <button key={a.key} className={f === a.key ? "on" : ""} onClick={() => setF(a.key)}>{a.short}</button>)}
+          <button className={f === "todos" ? "on" : ""} onClick={() => setF("todos")}>Todos <i>{team.length}</i></button>
+          <button className={f === "aguardando" ? "on" : ""} onClick={() => setF("aguardando")}>Aguardando <i className={nAguarda ? "warn" : ""}>{nAguarda}</i></button>
+          {AREAS.map((a) => <button key={a.key} className={f === a.key ? "on" : ""} onClick={() => setF(a.key)}>{a.short} <i>{nDe(a.key)}</i></button>)}
         </div>
       </div>
 
       <div className="pp-table">
         <div className="pp-th"><span>Pessoa</span><span>Gerência</span><span>Função</span></div>
-        {lista.length === 0 && <p className="muted pnl-empty">Ninguém encontrado.</p>}
+        {lista.length === 0 && <div className="pnl-vazio"><Users size={22} /><b>Ninguém encontrado</b><span>Tente outro nome ou limpe o filtro.</span></div>}
         {lista.map((p) => (
           <div key={p.id} className={`pp${aguarda(p) ? " wait" : ""}`}>
             <div className="pp-who">
@@ -60,7 +61,7 @@ function MembersPanel() {
                   <option value="">{isGestor(p) ? "Todas as gerências" : "Sem gerência"}</option>
                   {AREAS.map((a) => <option key={a.key} value={a.key}>{a.short}</option>)}
                 </select>
-              ) : aguarda(p) ? <span className="pp-chip">Aguardando</span> : <span>{short(p.gerencia) ?? "Todas"}</span>}
+              ) : aguarda(p) ? <span className="pp-chip">Aguardando</span> : <span>{short(p.gerencia) ?? "Todas as gerências"}</span>}
               {gestor && aguarda(p) && <span className="pp-chip">Aguardando gerência</span>}
             </div>
             <div>
@@ -76,7 +77,7 @@ function MembersPanel() {
                 }}>
                   {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                 </select>
-              ) : <span>{ROLE_LABEL[p.role]}</span>}
+              ) : <span className={`pp-role${isGestor(p) ? " g" : ""}`}>{ROLE_LABEL[p.role]}</span>}
             </div>
           </div>
         ))}
@@ -90,6 +91,11 @@ export function SettingsDialog({ onClose, tab: inicial = "projetos" }: { onClose
   const { me, projects, profiles } = useWorkspace();
   const [tab, setTab] = useState<SettingsTab>(inicial);
   const nAguarda = profiles.filter((p) => p.active && !p.gerencia && !isGestor(p)).length;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onClose]);
   const titulo = tab === "projetos" ? "Projetos" : "Membros";
   const sub = tab === "projetos"
     ? "Servem de filtro nas atividades e de base para as finanças. Mover um projeto de gerência leva junto as atividades e as finanças dele."
