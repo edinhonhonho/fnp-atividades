@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MARCA_EXEMPLO } from "../lib/exemplos";
 import { useWorkspace } from "../lib/store";
 import { fmtShort, isLate } from "../lib/dates";
 import type { Task } from "../lib/types";
@@ -42,6 +43,26 @@ export function PropValue({ task, field, className = "cell-btn" }: { task: Task;
         </Popover>
       )}
     </>
+  );
+}
+
+/** Observação curta da atividade, editável na célula (dados de exemplo aparecem em branco). */
+export function NotesInput({ task, className }: { task: Task; className?: string }) {
+  const { updateTask } = useWorkspace();
+  const atual = task.notes === MARCA_EXEMPLO ? "" : task.notes;
+  const [v, setV] = useState(atual);
+  useEffect(() => setV(atual), [atual]);
+  const commit = () => { const n = v.trim(); if (n !== atual.trim()) void updateTask(task.id, { notes: n }); };
+  return (
+    <input
+      className={className}
+      value={v}
+      title={v}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(atual); (e.target as HTMLInputElement).blur(); } }}
+    />
   );
 }
 

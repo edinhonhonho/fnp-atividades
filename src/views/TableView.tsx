@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, CornerDownRight, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
+import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, CornerDownRight, FileText, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { STATUSES, type Task } from "../lib/types";
 import { fmtHours } from "../lib/dates";
 import { flatten, leavesUnder, rootsOf } from "../lib/tree";
 import { ColResize, useColWidths } from "../components/colresize";
 import { displayName, PersonLabel, Popover, ProjectTag, StatusPill, usePop, whoColWidth } from "../components/ui";
-import { HoursInput, PropValue } from "../components/props";
+import { MARCA_EXEMPLO } from "../lib/exemplos";
+import { HoursInput, NotesInput, PropValue } from "../components/props";
 import "./table.css";
 
-type Key = "title" | "status" | "project_id" | "assignee_id" | "start_date" | "end_date" | "due_date" | "hours_spent";
+type Key = "title" | "status" | "project_id" | "assignee_id" | "start_date" | "end_date" | "due_date" | "hours_spent" | "notes";
 const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
   { k: "assignee_id", l: "Responsável", icon: User, w: 76 },
   { k: "title", l: "Atividade", icon: Type, w: 360 },
@@ -19,6 +20,7 @@ const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
   { k: "start_date", l: "Início", icon: Calendar, w: 104 },
   { k: "end_date", l: "Fim", icon: Calendar, w: 104 },
   { k: "hours_spent", l: "Horas", icon: Clock, w: 90 },
+  { k: "notes", l: "Observações", icon: FileText, w: 240 },
 ];
 
 type GroupKey = "none" | "status" | "project_id" | "assignee_id";
@@ -51,6 +53,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         case "project_id": return (projectById.get(t.project_id ?? "")?.name ?? "￿").toLowerCase();
         case "assignee_id": return t.assignee_id ? displayName(profileById.get(t.assignee_id)).toLowerCase() : "￿";
         case "hours_spent": return t.hours_spent;
+        case "notes": return (t.notes === MARCA_EXEMPLO ? "" : t.notes).toLowerCase() || "￿";
         case "title": return t.title.toLowerCase() || "￿";
         default: return t[sort.k] ?? "￿";
       }
@@ -133,6 +136,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
       <td><PropValue task={t} field="start_date" /></td>
       <td><PropValue task={t} field="end_date" /></td>
       <td>{kids ? <span className="hours-sum" title="Soma das subatividades">{t.hours_spent ? fmtHours(t.hours_spent) : ""}</span> : <HoursInput task={t} className="hours-in" />}</td>
+      <td><NotesInput task={t} className="notes-in" /></td>
       <td />
     </tr>
     );
@@ -216,9 +220,9 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         <tfoot>
           <tr>
             <td className="muted" colSpan={seeAll ? 2 : 1}>{rows.length} {rows.length === 1 ? "atividade" : "atividades"}</td>
-            <td colSpan={cols.length - (seeAll ? 3 : 2)} />
+            <td colSpan={cols.length - (seeAll ? 4 : 3)} />
             <td className="sum"><span className="muted">Soma</span> {fmtHours(total)}</td>
-            <td />
+            <td colSpan={2} />
           </tr>
         </tfoot>
       </table>
