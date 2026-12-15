@@ -42,12 +42,12 @@
 
 /* horas por dia */
 .wk-days { display: grid; grid-template-columns: 38px repeat(5, minmax(0, 1fr)); }
-.wk-axis { position: relative; margin-top: 66px; }
+.wk-axis { position: relative; margin-top: 58px; }
 .wk-axis span { position: absolute; right: 5px; transform: translateY(-50%); font-size: 10.5px; color: var(--ink-3); }
 .wk-axis span:first-child { transform: translateY(0); }
 .wk-day { border-left: 1px solid var(--line-2); min-width: 0; display: flex; flex-direction: column; }
 .wk-day.today { background: rgba(211, 63, 44, 0.04); }
-.wk-day .wk-dh { height: 66px; box-sizing: border-box; position: relative; align-items: stretch; padding: 8px 8px 0; }
+.wk-day .wk-dh { height: 58px; box-sizing: border-box; position: relative; align-items: stretch; padding: 8px 8px 0; }
 .wk-day .wk-dh span { display: flex; justify-content: space-between; }
 .wk-day .wk-dh em { font-style: normal; font-weight: 600; color: var(--ink-2); }
 .wk-day .wk-dh b { align-self: flex-start; }

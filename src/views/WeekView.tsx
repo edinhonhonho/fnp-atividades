@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { useWorkspace } from "../lib/store";
-import { assigneesOf, type Task } from "../lib/types";
+import type { Task } from "../lib/types";
 import { DAY, MONTHS, toISO, toT, todayT } from "../lib/dates";
-import { Avatar } from "../components/ui";
 import "./week.css";
 
 const DOW = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -13,7 +12,7 @@ const mondayOf = (t: number) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
 
 
 export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
-  const { projectById, profileById, updateTask, childrenOf } = useWorkspace();
+  const { projectById, updateTask, childrenOf } = useWorkspace();
   const T0 = todayT();
   const [w0, setW0] = useState(() => mondayOf(T0));
   const [drag, setDrag] = useState<{ id: string; x0: number; dd: number; cw: number } | null>(null);
@@ -96,16 +95,14 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
           return (
             <div key={i} className={`wk-day${t === T0 ? " today" : ""}`}>
               <div className="wk-dh">
-                <span>{DOW[i]}<em>{tot ? H(tot) : ""}</em></span>
+                <span>{DOW[i]}<em style={tot > CAP ? { color: "#d33f2c" } : undefined}>{tot ? H(tot) : ""}</em></span>
                 <b>{new Date(t).getUTCDate()}</b>
-                <i className="wk-load"><u style={{ width: `${Math.min(100, (tot / CAP) * 100)}%`, background: tot > CAP ? "#d33f2c" : "#378add" }} /></i>
               </div>
               <div className="wk-stack" style={{ minHeight: CAP * PX }}>
                 <i className="wk-cap" style={{ top: CAP * PX }} />
                 {lista.map((b, n) => {
                   const tk = b.t;
                   const cor = projectById.get(tk.project_id ?? "")?.color ?? "#9aa3ae";
-                  const donos = assigneesOf(tk);
                   const movendo = drag?.id === tk.id;
                   const alt = b.prazo ? 30 : b.h > 0 ? Math.max(b.h * PX, 26) : 34;
                   const down = (e: React.PointerEvent) => {
@@ -125,7 +122,6 @@ export function WeekView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
                           <span className="wk-ev-t">{tk.title || "Sem título"}</span>
                           <span className="wk-ev-d">{b.prazo ? "Prazo" : b.h > 0 ? `${H(b.h)}${dica}` : `sem horas${dica}`}</span>
                         </div>
-                        {alt >= 48 && <span className="wk-av">{donos.slice(0, 2).map((id) => <Avatar key={id} p={profileById.get(id)} size={18} />)}</span>}
                       </div>
                     </div>
                   );
