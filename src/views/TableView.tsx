@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, CornerDownRight, FileText, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
-import { STATUSES, type Task } from "../lib/types";
+import { type Task } from "../lib/types";
 import { fmtHours } from "../lib/dates";
 import { flatten, leavesUnder, rootsOf } from "../lib/tree";
 import { ColResize, useColWidths } from "../components/colresize";
@@ -10,23 +10,24 @@ import { MARCA_EXEMPLO } from "../lib/exemplos";
 import { HoursInput, NotesInput, PropValue } from "../components/props";
 import "./table.css";
 
+const ORDEM_SIT: Task["status"][] = ["doing", "review", "todo", "done"];
 type Key = "title" | "status" | "project_id" | "assignee_id" | "start_date" | "end_date" | "due_date" | "hours_spent" | "notes";
 const COLS: { k: Key; l: string; icon: typeof Type; w: number }[] = [
   { k: "assignee_id", l: "Responsável", icon: User, w: 76 },
   { k: "title", l: "Atividade", icon: Type, w: 360 },
-  { k: "status", l: "Status", icon: CircleDot, w: 150 },
-  { k: "project_id", l: "Projeto", icon: Tag, w: 170 },
+  { k: "notes", l: "Observações", icon: FileText, w: 240 },
+  { k: "status", l: "Situação", icon: CircleDot, w: 135 },
+  { k: "project_id", l: "Projeto", icon: Tag, w: 109 },
   { k: "due_date", l: "Prazo", icon: Flag, w: 112 },
   { k: "start_date", l: "Início", icon: Calendar, w: 104 },
   { k: "end_date", l: "Fim", icon: Calendar, w: 104 },
   { k: "hours_spent", l: "Horas", icon: Clock, w: 90 },
-  { k: "notes", l: "Observações", icon: FileText, w: 240 },
 ];
 
 type GroupKey = "none" | "status" | "project_id" | "assignee_id";
 const GROUPS: { k: GroupKey; l: string }[] = [
   { k: "none", l: "Sem agrupamento" },
-  { k: "status", l: "Status" },
+  { k: "status", l: "Situação" },
   { k: "project_id", l: "Projeto" },
   { k: "assignee_id", l: "Responsável" },
 ];
@@ -36,7 +37,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   const cols = useMemo(() => (seeAll ? COLS : COLS.filter((c) => c.k !== "assignee_id")), [seeAll]);
   const span = cols.length + 1;
   const whoW = whoColWidth(Math.max(0, ...tasks.map((t) => t.assignee_ids.length)));
-  const cw = useColWidths("f.cw.tabela2", useMemo(() => Object.fromEntries(COLS.map((c) => [c.k, c.w])), []));
+  const cw = useColWidths("f.cw.tabela3", useMemo(() => Object.fromEntries(COLS.map((c) => [c.k, c.w])), []));
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const kidsVis = useMemo(() => { const ids = new Set(tasks.map((t) => t.id)); const m = new Map<string, Task[]>(); for (const [k, l] of childrenOf) if (ids.has(k)) m.set(k, l.filter((x) => ids.has(x.id))); return m; }, [tasks, childrenOf]);
   const toggleFold = (id: string) => setFolded((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -49,7 +50,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
   const rows = useMemo(() => {
     const val = (t: Task): string | number => {
       switch (sort.k) {
-        case "status": return STATUSES.findIndex((s) => s.key === t.status);
+        case "status": return ORDEM_SIT.indexOf(t.status);
         case "project_id": return (projectById.get(t.project_id ?? "")?.name ?? "￿").toLowerCase();
         case "assignee_id": return t.assignee_id ? displayName(profileById.get(t.assignee_id)).toLowerCase() : "￿";
         case "hours_spent": return t.hours_spent;
@@ -71,12 +72,15 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
     if (t) setTimeout(() => document.querySelector<HTMLInputElement>(`[data-title="${t.id}"]`)?.focus(), 30);
   };
 
+  const addRef = useRef(add);
+  addRef.current = add;
+
   // grupos na ordem natural de cada propriedade; só aparecem os que têm atividades
   const groups = useMemo(() => {
     if (groupBy === "none") return [{ key: "all", value: null as string | null, rows }];
     const val = (t: Task) => (groupBy === "status" ? t.status : groupBy === "project_id" ? t.project_id : t.assignee_id);
     const order: (string | null)[] =
-      groupBy === "status" ? STATUSES.map((s) => s.key)
+      groupBy === "status" ? ORDEM_SIT
       : groupBy === "project_id" ? [...projects].sort((a, b) => a.position - b.position).map((p) => p.id).concat([null as unknown as string])
       : [...profiles].sort((a, b) => displayName(a).localeCompare(displayName(b), "pt-BR")).map((p) => p.id).concat([null as unknown as string]);
     const by = new Map<string | null, Task[]>();
@@ -117,7 +121,12 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
           key={t.title}
           placeholder="Sem título"
           onBlur={(e) => e.target.value !== t.title && updateTask(t.id, { title: e.target.value })}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            (e.target as HTMLInputElement).blur();
+            // Enter: salva e já abre uma nova atividade logo abaixo, no mesmo nível, projeto e grupo
+            if (!e.shiftKey && (e.target as HTMLInputElement).value.trim()) void add({ parent_id: t.parent_id, project_id: t.project_id, status: t.status, assignee_id: t.assignee_id, assignee_ids: t.assignee_ids });
+          }}
         />
         {folha.length > 0 && <span className="prog" title={`${feitas} de ${folha.length} subatividades concluídas`}>{feitas}/{folha.length}</span>}
         </div>
@@ -130,17 +139,30 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
           </button>
         </span>
       </td>
+      <td><NotesInput task={t} className="notes-in" /></td>
       <td><PropValue task={t} field="status" /></td>
       <td><PropValue task={t} field="project_id" /></td>
       <td><PropValue task={t} field="due_date" /></td>
       <td><PropValue task={t} field="start_date" /></td>
       <td><PropValue task={t} field="end_date" /></td>
       <td>{kids ? <span className="hours-sum" title="Soma das subatividades">{t.hours_spent ? fmtHours(t.hours_spent) : ""}</span> : <HoursInput task={t} className="hours-in" />}</td>
-      <td><NotesInput task={t} className="notes-in" /></td>
       <td />
     </tr>
     );
   };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (document.querySelector(".dlg, .pop, .peek")) return;
+      e.preventDefault();
+      void addRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const current = GROUPS.find((g) => g.k === groupBy) ?? GROUPS[0]!;
   return (
@@ -183,7 +205,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
             {flatten(rows, kidsVis, folded).map(renderRow)}
             <tr className="add-row">
               <td colSpan={span}>
-                <button onClick={() => add()}><Plus size={15} /> Nova atividade</button>
+                <button onClick={() => add()}><Plus size={15} /> Nova atividade <kbd className="kbd">N</kbd></button>
               </td>
             </tr>
           </tbody>
@@ -220,9 +242,9 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
         <tfoot>
           <tr>
             <td className="muted" colSpan={seeAll ? 2 : 1}>{rows.length} {rows.length === 1 ? "atividade" : "atividades"}</td>
-            <td colSpan={cols.length - (seeAll ? 4 : 3)} />
+            <td colSpan={cols.length - 1 - (seeAll ? 2 : 1)} />
             <td className="sum"><span className="muted">Soma</span> {fmtHours(total)}</td>
-            <td colSpan={2} />
+            <td />
           </tr>
         </tfoot>
       </table>

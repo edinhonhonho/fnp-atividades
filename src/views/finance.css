@@ -473,3 +473,11 @@
 .fin .fproj { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-title); font-size: 22px; color: var(--navy); }
 .fin .fproj i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
 .fin .ftabs .more.export, .fin .ftabs button.more:not(.export) { margin: 0; }
+
+/* botão Exportar */
+.fin .ftabs .more.export { display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px 0 6px; border: 0; border-radius: 10px; font-size: 14px; font-weight: 600; letter-spacing: 0.1px; color: #fff; background: linear-gradient(180deg, #1b4a73 0%, var(--navy) 100%); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 3px 10px rgba(16, 55, 88, 0.26); transition: transform 0.12s, box-shadow 0.12s, filter 0.12s; }
+.fin .ftabs .more.export:hover { background: linear-gradient(180deg, #205583 0%, #123e63 100%); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16) inset, 0 5px 14px rgba(16, 55, 88, 0.32); transform: translateY(-1px); }
+.fin .ftabs .more.export:active { transform: none; filter: brightness(0.96); }
+.fin .ftabs .more.export .ex-ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: rgba(255, 255, 255, 0.16); }
+.fin .ftabs .more.export svg { margin: 0; }
+.fin .ftabs .more.export .ex-chev { opacity: 0.75; margin-left: -2px; }

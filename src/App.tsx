@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
+import { DAY, fmtShort, toISO, todayT, toT } from "./lib/dates";
 import { AREAS, areasOf, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
 import { MARCA_EXEMPLO } from "./lib/exemplos";
@@ -23,8 +24,8 @@ import { FinanceView } from "./views/FinanceView";
 const VIEWS = [
   { key: "tabela", label: "Tabela", icon: Table2 },
   { key: "quadro", label: "Quadro", icon: Columns3 },
-  { key: "semana", label: "Semana", icon: CalendarDays },
   { key: "linha-do-tempo", label: "Linha do tempo", icon: GanttChartSquare },
+  { key: "semana", label: "Semana", icon: CalendarDays },
   { key: "dedicacao", label: "Dedicação", icon: BarChart3 },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"] | "financas" | "financas-projetos";
@@ -146,6 +147,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const [person, setPerson] = useState<string | null>(() => (seeAll && me ? me.id : null));
   const personInit = useRef(!!(seeAll && me));
   useEffect(() => { if (!personInit.current && seeAll && me) { personInit.current = true; setPerson(me.id); } }, [seeAll, me]);
+  const [range, setRange] = useState<{ from: string | null; to: string | null }>({ from: null, to: null });
   const [hideDone, setHideDone] = useState(() => localStorage.getItem("f.hideDone") === "1");
   useEffect(() => localStorage.setItem("f.hideDone", hideDone ? "1" : "0"), [hideDone]);
   useEffect(() => { setProject(null); setOpen(null); }, [area]);
@@ -160,10 +162,11 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
     return tasks.filter((t) =>
       (!project || t.project_id === project) &&
       (!person || t.assignee_ids.includes(person)) &&
+      noPeriodo(t, range) &&
       (!hideDone || view === "quadro" || view === "semana" || isMgr || t.status !== "done") &&
       (!s || `${t.title} ${t.description} ${t.notes}`.toLowerCase().includes(s)),
     );
-  }, [tasks, q, project, person, hideDone, view, isMgr]);
+  }, [tasks, q, project, person, range, hideDone, view, isMgr]);
 
   const newTask = async () => {
     const t = await createTask({ project_id: project, assignee_id: person ?? me?.id ?? null });
@@ -274,13 +277,14 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             <div className="filters">
               <FilterProject value={project} onChange={setProject} />
               {seeAll && <FilterPerson value={person} onChange={setPerson} />}
+              <FilterDate value={range} onChange={setRange} />
               {view !== "quadro" && (
                 <button className={`fchip${hideDone ? " on" : ""}`} onClick={() => setHideDone(!hideDone)}>
                   {hideDone && <Check size={13} />} Ocultar concluídas
                 </button>
               )}
-              {(project || person || q) && (
-                <button className="fchip" onClick={() => { setProject(null); setPerson(null); setQ(""); }}><X size={13} /> Limpar filtros</button>
+              {(project || person || q || range.from || range.to) && (
+                <button className="fchip" onClick={() => { setProject(null); setPerson(null); setQ(""); setRange({ from: null, to: null }); }}><X size={13} /> Limpar filtros</button>
               )}
             </div>
           )}
@@ -360,6 +364,62 @@ function FilterPerson({ value, onChange }: { value: string | null; onChange: (v:
               <Avatar p={x} />{displayName(x)}{x.id === me?.id && <span className="muted">(você)</span>}{value === x.id && <Check className="ck" />}
             </button>
           ))}
+        </Popover>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- filtro por data
+type Faixa = { from: string | null; to: string | null };
+/** A atividade entra se o intervalo entre sua primeira e última data (início, fim, prazo) cruza o período. */
+function noPeriodo(t: { title: string; start_date: string | null; end_date: string | null; due_date: string | null }, r: Faixa) {
+  if (!r.from && !r.to) return true;
+  const ds = [t.start_date, t.end_date, t.due_date].map(toT).filter((x): x is number => x != null);
+  if (!ds.length) return !t.title.trim(); // sem datas só aparece enquanto ainda é uma atividade nova, em branco
+  const a = Math.min(...ds), b = Math.max(...ds);
+  const f = toT(r.from) ?? -Infinity, to = toT(r.to) ?? Infinity;
+  return a <= to && b >= f;
+}
+
+function FilterDate({ value, onChange }: { value: Faixa; onChange: (v: Faixa) => void }) {
+  const pop = usePop();
+  const on = !!(value.from || value.to);
+  const hoje = todayT();
+  const dow = new Date(hoje).getUTCDay();
+  const seg = hoje - ((dow + 6) % 7) * DAY;
+  const mes = new Date(hoje);
+  const ini = Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth(), 1);
+  const fim = Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, 0);
+  const presets: [string, Faixa][] = [
+    ["Hoje", { from: toISO(hoje), to: toISO(hoje) }],
+    ["Esta semana", { from: toISO(seg), to: toISO(seg + 6 * DAY) }],
+    ["Próximos 7 dias", { from: toISO(hoje), to: toISO(hoje + 7 * DAY) }],
+    ["Este mês", { from: toISO(ini), to: toISO(fim) }],
+    ["Mês que vem", { from: toISO(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, 1)), to: toISO(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 2, 0)) }],
+  ];
+  const label = !on ? "Data" : value.from && value.to ? (value.from === value.to ? fmtShort(value.from) : `${fmtShort(value.from)} – ${fmtShort(value.to)}`) : value.from ? `a partir de ${fmtShort(value.from)}` : `até ${fmtShort(value.to)}`;
+  return (
+    <>
+      <button className={`fchip${on ? " on" : ""}`} onClick={pop.open}>
+        <CalendarDays size={13} /> {label} <ChevronDown size={13} />
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={250}>
+          <div className="pop-label">Período</div>
+          {presets.map(([l, r]) => (
+            <button key={l} className="opt" onClick={() => { onChange(r); pop.close(); }}>
+              {l}{value.from === r.from && value.to === r.to && <Check className="ck" />}
+            </button>
+          ))}
+          <hr />
+          <div className="pop-label">Personalizado</div>
+          <div className="fdate">
+            <label>De<input type="date" value={value.from ?? ""} max={value.to ?? undefined} onChange={(e) => onChange({ ...value, from: e.target.value || null })} /></label>
+            <label>Até<input type="date" value={value.to ?? ""} min={value.from ?? undefined} onChange={(e) => onChange({ ...value, to: e.target.value || null })} /></label>
+          </div>
+          <div className="fdate-note">Mostra atividades cujo início, fim ou prazo caem no período.</div>
+          {on && <button className="opt" onClick={() => { onChange({ from: null, to: null }); pop.close(); }}><X size={13} /> Limpar período</button>}
         </Popover>
       )}
     </>

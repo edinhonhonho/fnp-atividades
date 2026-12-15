@@ -59,7 +59,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
           )}
           <TitleField task={t} onSave={(v) => updateTask(t.id, { title: v })} />
           <div className="props">
-            <Row icon={CircleDot} label="Status"><PropValue task={t} field="status" className="pv" /></Row>
+            <Row icon={CircleDot} label="Situação"><PropValue task={t} field="status" className="pv" /></Row>
             <Row icon={Tag} label="Projeto"><PropValue task={t} field="project_id" className="pv" /></Row>
             {seeAll && <Row icon={User} label="Responsável"><PropValue task={t} field="assignee_id" className="pv" /></Row>}
             <Row icon={Flag} label="Prazo"><PropValue task={t} field="due_date" className="pv" /></Row>
@@ -93,7 +93,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
             {kids.length > 0 && (
               <label className="autost">
                 <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); try { localStorage.setItem(AUTO_KEY, e.target.checked ? "1" : "0"); } catch { /* ignora */ } }} />
-                Status das atividades-mãe muda sozinho conforme as subatividades
+                A situação das atividades-mãe muda sozinho conforme as subatividades
               </label>
             )}
           </div>

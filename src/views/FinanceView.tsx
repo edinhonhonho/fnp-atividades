@@ -557,7 +557,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       <div className="ftabs">
         <h2 className="fproj"><i style={{ background: projeto.color }} />{projeto.name}</h2>
         <span className="grow" />
-        <button className="more export" onClick={expPop.open}><Download size={13} /> Exportar</button>
+        <button className="more export" onClick={expPop.open}><span className="ex-ic"><Download size={14} /></span>Exportar<ChevronDown size={14} className="ex-chev" /></button>
         {expPop.anchor && (
           <Popover anchor={expPop.anchor} onClose={expPop.close} width={260}>
             <div className="sit-menu">
