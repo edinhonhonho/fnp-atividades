@@ -156,7 +156,6 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
 
   const areaInfo = AREAS.find((a) => a.key === area)!;
   const isFin = view === "financas" || view === "financas-projetos";
-  const v = VIEWS.find((x) => x.key === view) ?? { key: "financas", label: "Finanças · Projetos" };
   const isMgr = view === "dedicacao";
 
   const visible = useMemo(() => {
@@ -241,16 +240,17 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
 
       {/* ---------------- main ---------------- */}
       <main className="main">
-        <div className="crumbs">
-          {!sideOpen && <button className="side-toggle open" onClick={toggleSide} title="Abrir barra lateral (Ctrl+B)" aria-label="Abrir barra lateral"><PanelLeftOpen size={17} /></button>}
-          <span>{areaInfo.short}</span>
-          <span className="sep">/</span>
-          <span style={{ color: "var(--ink)" }}>{v.label}</span>
-          {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
-          {!DEMO && !isFin && !ws.loading && ws.area === "mobilidade" && (ws.tasks.some((t) => t.notes === MARCA_EXEMPLO)
-            ? <button className="ex-btn" onClick={() => { if (confirm("Remover todas as atividades de exemplo? As suas atividades reais não são afetadas.")) void ws.clearExamples(); }}>Remover exemplos</button>
-            : <button className="ex-btn" onClick={() => void ws.seedExamples()}>Carregar dados de exemplo</button>)}
-        </div>
+        {(() => {
+          const temExemplos = !DEMO && !isFin && !ws.loading && ws.area === "mobilidade" && ws.tasks.some((t) => t.notes === MARCA_EXEMPLO);
+          if (sideOpen && !DEMO && !temExemplos) return null;
+          return (
+            <div className="crumbs">
+              {!sideOpen && <button className="side-toggle open" onClick={toggleSide} title="Abrir barra lateral (Ctrl+B)" aria-label="Abrir barra lateral"><PanelLeftOpen size={17} /></button>}
+              {DEMO && <span className="demo">Modo demonstração · dados fictícios</span>}
+              {temExemplos && <button className="ex-btn" onClick={() => { if (confirm("Remover todas as atividades de exemplo? As suas atividades reais não são afetadas.")) void ws.clearExamples(); }}>Remover exemplos</button>}
+            </div>
+          );
+        })()}
         <div className="page">
           <div className="page-head">
             <h1 className="page-title">{areaInfo.label.replace("Gerência de ", "")}</h1>

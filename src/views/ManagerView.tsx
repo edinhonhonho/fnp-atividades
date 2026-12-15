@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
-import { DAY, businessDays, fmtFull, fmtHours, toISO, toT, todayT } from "../lib/dates";
+import { DAY, businessDays, fmtHours, toISO, toT, todayT } from "../lib/dates";
 import { displayName } from "../components/ui";
 import "./manager.css";
 
@@ -112,7 +112,6 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
     return { projIds, stacks };
   }, [tasks, a, b, profiles, projects, projectById, profileById, childrenOf, idsProj]);
 
-  const totH = data.stacks.reduce((s, x) => s + x.h, 0);
 
   // geometria do gráfico
   const H = 440, padL = 44, padB = 66, padT = 20, plotH = H - padT - padB;
@@ -142,13 +141,10 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
             {off !== 0 && <button className="tool mgr-now" onClick={() => setOff(0)}>Atual</button>}
           </div>
         )}
-        <span className="grow" />
-        <span className="muted mgr-sum">{fmtFull(toISO(a))} a {fmtFull(toISO(b))} · <b>{fmtHours(totH)}</b> registradas</span>
       </div>
 
       <section className="mgr-card">
         <h3>Como cada pessoa divide o tempo entre os projetos</h3>
-        <p className="muted">A barra mostra o que as horas registradas no período indicam. A linha ao lado é o planejado: 100% da dedicação, dividida pela alocação definida em Configurações → Membros.</p>
         <div ref={box} className="chart-box" onMouseLeave={() => setTip(null)}>
           <svg width={w} height={H} fontFamily="Inter, system-ui, sans-serif" role="img" aria-label="Barras empilhadas de dedicação por pessoa">
             {[0, 25, 50, 75, 100].map((v) => {
