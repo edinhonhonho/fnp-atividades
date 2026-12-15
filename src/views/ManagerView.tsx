@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
 import { DAY, businessDays, fmtHours, toISO, toT, todayT } from "../lib/dates";
@@ -122,9 +122,9 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   return (
     <div className="mgr">
       <div className="mgr-tools">
-        <div className="seg">
+        <div className="pseg" role="tablist" aria-label="Período">
           {([["mes", "Mês"], ["trimestre", "Trimestre"], ["ano", "Ano"], ["custom", "Personalizado"]] as [Period, string][]).map(([k, l]) => (
-            <button key={k} className={period === k ? "on" : ""} onClick={() => { setPeriod(k); setOff(0); }}>{l}</button>
+            <button key={k} className={period === k ? "on" : ""} onClick={() => { setPeriod(k); setOff(0); }} role="tab" aria-selected={period === k}>{k === "custom" && <CalendarRange size={14} />}{l}</button>
           ))}
         </div>
         {period === "custom" ? (
@@ -159,7 +159,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
             {data.stacks.map((st, i) => {
               const x = padL + slot * i + (slot - tot) / 2;
               const p = profileById.get(st.p);
-              const [first, ...rest] = displayName(p).split(" ");
+              const [first, ...rest] = displayName(p).split(" ").slice(0, 2);
               const cx = x + bw / 2;
               let yb = padT + plotH;
               // linha do plano: 0–100% ao lado da barra, com marcações nos limites de cada projeto
