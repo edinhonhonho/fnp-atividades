@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, CalendarDays, Check, ChevronDown, ChevronsUpDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, X } from "lucide-react";
+import { BarChart3, CalendarDays, Check, ChevronDown, ChevronsUpDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Search, Settings, Table2, Wallet, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { DAY, toISO, todayT, toT } from "./lib/dates";
@@ -139,7 +139,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setQuick((v) => !v); }
-      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && ["quadro", "linha-do-tempo", "semana"].includes(viewRef.current)) {
+      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && viewRef.current !== "tabela") {
         const el = e.target as HTMLElement | null;
         if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
         if (document.querySelector(".dlg, .pop, .peek, .sel-menu")) return;
@@ -270,7 +270,6 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
             {!isMgr && (
               <>
                 <label className="search-box"><Search size={15} /><input placeholder="Buscar atividades…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-                <button className="btn-new" onClick={newTask}><Plus />Nova <kbd className="kbd">N</kbd></button>
               </>
             )}
           </div>}
@@ -324,11 +323,9 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
 function GerenciaSwitch({ area, options, onPick }: { area: Area; options: typeof AREAS; onPick: (a: Area) => void }) {
   const pop = usePop();
   const cur = AREAS.find((a) => a.key === area)!;
-  const cor = (k: Area) => (k === "mobilidade" ? "#2563b0" : "#1c8846");
   const multi = options.length > 1;
   const body = (
     <>
-      <span className="gs-mark" style={{ background: cor(area) }}>{cur.short[0]}</span>
       <span className="gs-t"><small>Gerência</small><b>{cur.short}</b></span>
       {multi && <ChevronsUpDown size={15} />}
     </>
@@ -340,7 +337,6 @@ function GerenciaSwitch({ area, options, onPick }: { area: Area; options: typeof
         <Popover anchor={pop.anchor} onClose={pop.close} width={pop.anchor.getBoundingClientRect().width}>
           {options.map((o) => (
             <button key={o.key} className="opt gs-opt" onClick={() => { pop.close(); if (o.key !== area) onPick(o.key); }}>
-              <span className="gs-mark sm" style={{ background: cor(o.key) }}>{o.short[0]}</span>
               <span className="gs-t"><b>{o.short}</b><small>{o.label}</small></span>
               {o.key === area && <Check className="ck" />}
             </button>
