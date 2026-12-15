@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
 import { DAY, businessDays, fmtHours, toISO, toT, todayT } from "../lib/dates";
-import { displayName } from "../components/ui";
+import { FilterDay, displayName } from "../components/ui";
 import "./manager.css";
 
 type Period = "mes" | "trimestre" | "ano" | "custom";
@@ -129,9 +129,8 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
         </div>
         {period === "custom" ? (
           <div className="mgr-dates">
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="De" />
-            <span className="muted">até</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Até" />
+            <FilterDay label="De" value={from} onPick={(d) => setFrom(d ?? toISO(todayT() - 30 * DAY))} />
+            <FilterDay label="Até" value={to} onPick={(d) => setTo(d ?? toISO(todayT()))} />
           </div>
         ) : (
           <div className="mgr-step">
@@ -203,7 +202,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                     </g>
                   )}
                   <text x={cx} y={padT + plotH + 22} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{first}</text>
-                  {rest.length > 0 && <text x={cx} y={padT + plotH + 38} textAnchor="middle" fontSize={11} fontWeight={600} letterSpacing={0.6} fill="#8a94a1">{rest.join(" ").toLocaleUpperCase("pt-BR")}</text>}
+                  {rest.length > 0 && <text x={cx} y={padT + plotH + 40} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{rest.join(" ")}</text>}
                   {!st.psegs.length && <text x={cx} y={padT + plotH + (rest.length ? 54 : 38)} textAnchor="middle" fontSize={11} fill="#b0b7c1">sem planejado</text>}
                 </g>
               );

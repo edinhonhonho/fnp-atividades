@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
-import { DAY, toISO, toT, todayT } from "../lib/dates";
+import { DAY, fmtShort, toISO, toT, todayT } from "../lib/dates";
 import { useWorkspace } from "../lib/store";
 import { PROJECT_COLORS, STATUSES, type Profile, type Status } from "../lib/types";
 
@@ -289,5 +289,22 @@ export function DateMenu({ value, onPick }: { value: string | null; onPick: (d: 
         <button className="opt muted" onClick={() => onPick(null)}><X size={15} /> Limpar</button>
       </div>
     </div>
+  );
+}
+
+/** Mesmo seletor de data das células da tabela: abre o calendário ao clicar. */
+export function FilterDay({ label, value, onPick }: { label: string; value: string | null; onPick: (d: string | null) => void }) {
+  const pop = usePop();
+  return (
+    <>
+      <button className={`fchip${value ? " on" : ""}`} onClick={pop.open}>
+        <span className="fl">{label}</span> {value ? fmtShort(value) : <span className="muted">Vazio</span>}
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={272}>
+          <DateMenu value={value} onPick={(d) => { onPick(d); pop.close(); }} />
+        </Popover>
+      )}
+    </>
   );
 }

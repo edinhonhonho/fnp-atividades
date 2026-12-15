@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Table2, Wallet, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
-import { DAY, fmtShort, toISO, todayT, toT } from "./lib/dates";
+import { DAY, toISO, todayT, toT } from "./lib/dates";
 import { HorasPrompt } from "./components/HorasPrompt";
 import { AREAS, areasOf, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
@@ -14,7 +14,7 @@ import { TaskPeek } from "./components/TaskPeek";
 import { QuickSearch } from "./components/QuickSearch";
 import { SettingsDialog, type SettingsTab } from "./components/SettingsDialog";
 import { Select } from "./components/Select";
-import { Avatar, DateMenu, Popover, displayName, usePop } from "./components/ui";
+import { Avatar, FilterDay, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
 import { BoardView } from "./views/BoardView";
 import { TimelineView } from "./views/TimelineView";
@@ -421,19 +421,3 @@ function FilterDate({ value, onChange }: { value: Faixa; onChange: (v: Faixa) =>
   );
 }
 
-/** Mesmo seletor de data das células da tabela: abre o calendário ao clicar. */
-function FilterDay({ label, value, onPick }: { label: string; value: string | null; onPick: (d: string | null) => void }) {
-  const pop = usePop();
-  return (
-    <>
-      <button className={`fchip${value ? " on" : ""}`} onClick={pop.open}>
-        <span className="fl">{label}</span> {value ? fmtShort(value) : <span className="muted">Vazio</span>}
-      </button>
-      {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={pop.close} width={272}>
-          <DateMenu value={value} onPick={(d) => { onPick(d); pop.close(); }} />
-        </Popover>
-      )}
-    </>
-  );
-}
