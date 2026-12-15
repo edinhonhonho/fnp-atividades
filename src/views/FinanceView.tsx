@@ -303,6 +303,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const [qs, setQs] = useSearchParams();
   const EX = useExercicios();
   const [renomeando, setRenomeando] = useState<string | null>(null);
+  const [arrasto, setArrasto] = useState<{ id: string; sobre: string | null } | null>(null);
   const ativos = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const F = useFinance(ativos, toast);
   const [filtroStatus, setFiltroStatus] = useState<"todos" | ExpenseStatus>("todos");
@@ -596,9 +597,10 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
             </div>
           </Popover>
         )}
+        {!exs.length && <button className="more" onClick={() => void novoExercicio()}><Plus size={13} /> Novo exercício</button>}
         {exemplo}
       </div>
-      <div className="extabs" role="tablist" aria-label="Exercícios">
+      {exs.length > 0 && <div className="extabs" role="tablist" aria-label="Exercícios">
         {exs.map((e) => {
           const on = ex?.id === e.id;
           return renomeando === e.id ? (
@@ -607,8 +609,12 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
               onBlur={(ev) => { const v = ev.currentTarget.value.trim(); if (v && v !== e.name) void EX.rename(e.id, v); setRenomeando(null); }}
               onKeyDown={(ev) => { if (ev.key === "Enter") ev.currentTarget.blur(); if (ev.key === "Escape") { ev.currentTarget.value = e.name; ev.currentTarget.blur(); } }} />
           ) : (
-            <span key={e.id} className={`extab${on ? " on" : ""}`} style={{ ["--tc" as string]: projeto.color }}>
-              <button role="tab" aria-selected={on} onClick={() => irExercicio(e.id)} onDoubleClick={() => setRenomeando(e.id)} title="Duplo clique para renomear">{e.name}</button>
+            <span key={e.id} className={`extab${on ? " on" : ""}${arrasto?.sobre === e.id ? " drop" : ""}`} draggable
+              onDragStart={(ev) => { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.id); setArrasto({ id: e.id, sobre: null }); }}
+              onDragOver={(ev) => { if (!arrasto) return; ev.preventDefault(); if (arrasto.sobre !== e.id) setArrasto({ ...arrasto, sobre: e.id }); }}
+              onDrop={(ev) => { ev.preventDefault(); if (arrasto) void EX.move(arrasto.id, e.id); setArrasto(null); }}
+              onDragEnd={() => setArrasto(null)} style={{ ["--tc" as string]: projeto.color }}>
+              <button role="tab" aria-selected={on} onClick={() => irExercicio(e.id)} onDoubleClick={() => setRenomeando(e.id)} title="Arraste para reordenar · duplo clique para renomear">{e.name}</button>
               {on && <>
                 <button className="ex-ic" onClick={() => setRenomeando(e.id)} title="Renomear" aria-label="Renomear exercício"><Pencil size={12} /></button>
                 <button className="ex-ic" onClick={() => excluirExercicio(e)} title="Excluir exercício" aria-label="Excluir exercício"><X size={13} /></button>
@@ -616,8 +622,9 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
             </span>
           );
         })}
+        {arrasto && <span className="ex-end" onDragOver={(ev) => { ev.preventDefault(); }} onDrop={(ev) => { ev.preventDefault(); void EX.move(arrasto.id, null); setArrasto(null); }}>Soltar aqui para mover ao fim</span>}
         <button className="ex-add" onClick={() => void novoExercicio()}><Plus size={13} /> Novo exercício</button>
-      </div>
+      </div>}
       {alertas.length > 0 && (
         <div className="falert" role="status">
           <div className="falert-h">

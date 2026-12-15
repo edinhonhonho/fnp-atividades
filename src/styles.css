@@ -208,3 +208,4 @@ button.gs:hover, .gs.open { border-color: #cfd5dc; background: var(--hover-2); }
 .nav.sub { margin-left: 22px; width: calc(100% - 22px); height: 28px; font-size: 13px; position: relative; }
 .nav.sub::before { content: ""; position: absolute; left: -10px; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .nav.cur { font-weight: 600; color: var(--ink); }
+.nav.sub.drop::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; border-radius: 2px; background: var(--blue); }

@@ -136,6 +136,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const finP = new URLSearchParams(useLocation().search).get("p");
   const finE = new URLSearchParams(useLocation().search).get("e");
   const exs = useExercicios();
+  const [arr, setArr] = useState<{ id: string; sobre: string | null } | null>(null);
   const [fechados, setFechados] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem("f.fecha") ?? "[]") as string[]); } catch { return new Set(); } });
   const [open, setOpen] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<SettingsTab | null>(null);
@@ -232,7 +233,12 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
                       )}
                     </div>
                     {aberto && lista.map((e, j) => (
-                      <NavLink key={e.id} to={`/${area}/financas-projetos?p=${p.id}&e=${e.id}`} className={`nav sub${ativoP && (finE ? finE === e.id : j === 0) ? " on" : ""}`}>
+                      <NavLink key={e.id} to={`/${area}/financas-projetos?p=${p.id}&e=${e.id}`} draggable
+                        onDragStart={(ev) => { ev.dataTransfer.effectAllowed = "move"; setArr({ id: e.id, sobre: null }); }}
+                        onDragOver={(ev) => { if (!arr || arr.id === e.id || !lista.some((x) => x.id === arr.id)) return; ev.preventDefault(); if (arr.sobre !== e.id) setArr({ ...arr, sobre: e.id }); }}
+                        onDrop={(ev) => { ev.preventDefault(); if (arr && lista.some((x) => x.id === arr.id)) void exs.move(arr.id, e.id); setArr(null); }}
+                        onDragEnd={() => setArr(null)}
+                        className={`nav sub${ativoP && (finE ? finE === e.id : j === 0) ? " on" : ""}${arr?.sobre === e.id ? " drop" : ""}`}>
                         {e.name}
                       </NavLink>
                     ))}

@@ -10,6 +10,8 @@ interface Ex {
   add: (projectId: string, name: string) => Promise<Exercise | null>;
   rename: (id: string, name: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** coloca o exercício antes de outro (ou no fim, se antes for null) */
+  move: (id: string, antes: string | null) => Promise<void>;
 }
 const Ctx = createContext<Ex | null>(null);
 export const useExercicios = () => {
@@ -71,6 +73,22 @@ export function ExerciciosProvider({ children }: { children: ReactNode }) {
     if (error) { setExercises(antes); toast("Não foi possível excluir o exercício."); }
   }, [exercises, toast]);
 
-  const v = useMemo(() => ({ exercises, of, add, rename, remove }), [exercises, of, add, rename, remove]);
+  const move = useCallback(async (id: string, antes: string | null) => {
+    const alvo = exercises.find((x) => x.id === id);
+    if (!alvo || id === antes) return;
+    const lista = of(alvo.project_id).filter((x) => x.id !== id);
+    const i = antes ? lista.findIndex((x) => x.id === antes) : -1;
+    lista.splice(i < 0 ? lista.length : i, 0, alvo);
+    const novas = new Map(lista.map((x, k) => [x.id, k]));
+    const mudou = lista.filter((x) => x.position !== novas.get(x.id));
+    if (!mudou.length) return;
+    const antesTodos = exercises;
+    setExercises((l) => l.map((x) => (novas.has(x.id) ? { ...x, position: novas.get(x.id)! } : x)));
+    if (DEMO) return;
+    const res = await Promise.all(mudou.map((x) => supabase!.from("exercises").update({ position: novas.get(x.id) }).eq("id", x.id)));
+    if (res.some((r) => r.error)) { setExercises(antesTodos); toast("Não foi possível salvar a nova ordem."); }
+  }, [exercises, of, toast]);
+
+  const v = useMemo(() => ({ exercises, of, add, rename, remove, move }), [exercises, of, add, rename, remove, move]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
