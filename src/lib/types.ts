@@ -73,6 +73,15 @@ export interface BudgetLine {
   category: string;
   amount: number;
   position: number;
+  /** exercício financeiro; vazio = pertence ao primeiro exercício do projeto */
+  exercise_id?: string | null;
+}
+
+export interface Exercise {
+  id: string;
+  project_id: string;
+  name: string;
+  position: number;
 }
 
 export type ExpenseStatus = "planejado" | "realizado";

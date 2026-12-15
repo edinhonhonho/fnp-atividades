@@ -478,3 +478,16 @@
 .fin .ftabs .more.export { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); background: #fff; box-shadow: none; transform: none; }
 .fin .ftabs .more.export:hover { background: var(--hover); color: var(--ink); border-color: #c6cfdb; box-shadow: none; transform: none; }
 .fin .ftabs .more.export svg { margin: 0; color: var(--ink-3); }
+
+/* exercícios dentro do projeto */
+.fin .extabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 16px; padding-bottom: 0; border-bottom: 1px solid var(--line); }
+.fin .extab { position: relative; display: inline-flex; align-items: center; gap: 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; padding: 0 4px 0 0; }
+.fin .extab > button:first-child { height: 36px; padding: 0 12px; border: 0; background: none; font-size: 14px; font-weight: 500; color: var(--ink-2); border-radius: 8px 8px 0 0; }
+.fin .extab > button:first-child:hover { background: var(--hover); color: var(--ink); }
+.fin .extab.on { border-bottom-color: var(--tc, var(--navy)); }
+.fin .extab.on > button:first-child { font-weight: 700; color: var(--ink); padding-right: 6px; }
+.fin .ex-ic { width: 22px; height: 22px; display: grid; place-items: center; border: 0; background: none; border-radius: 5px; color: var(--ink-3); padding: 0; }
+.fin .ex-ic:hover { background: var(--hover); color: var(--ink); }
+.fin .ex-in { height: 30px; width: 130px; margin: 0 4px 3px; border: 1px solid var(--navy); border-radius: 7px; padding: 0 8px; font: inherit; font-size: 14px; font-weight: 600; outline: 0; box-shadow: 0 0 0 3px rgba(16, 55, 88, 0.1); }
+.fin .ex-add { height: 28px; margin: 0 0 4px 6px; display: inline-flex; align-items: center; gap: 4px; border: 1px dashed var(--line); background: none; border-radius: 8px; padding: 0 10px; font-size: 12.5px; color: var(--ink-3); }
+.fin .ex-add:hover { background: var(--hover); color: var(--ink); }

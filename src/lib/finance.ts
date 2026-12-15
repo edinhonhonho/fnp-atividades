@@ -90,8 +90,8 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const addLine = useCallback(async (project_id: string, category = "Nova categoria", amount = 0) => {
-    const row: BudgetLine = { id: crypto.randomUUID(), project_id, category, amount, position: Date.now() };
+  const addLine = useCallback(async (project_id: string, category = "Nova categoria", amount = 0, exercise_id: string | null = null) => {
+    const row: BudgetLine = { id: crypto.randomUUID(), project_id, category, amount, position: Date.now(), ...(exercise_id ? { exercise_id } : {}) };
     setLines((l) => [...l, row]);
     if (DEMO) return row;
     const { error } = await supabase!.from("budget_lines").insert(row);

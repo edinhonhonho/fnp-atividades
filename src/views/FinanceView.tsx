@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Download, FileText, Flag, Layers, Plus, Tag, Trash2, Type, Users } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Download, FileText, Flag, Layers, Pencil, Plus, Tag, Trash2, Type, Users, X } from "lucide-react";
 import { ColResize, useColWidths, type ColWidths } from "../components/colresize";
 import { Avatar, DateMenu, Popover, displayName, usePop, whoColWidth } from "../components/ui";
 import { useWorkspace } from "../lib/store";
+import { exercicioDe, useExercicios } from "../lib/exercicios";
 import { STATUS_FIN, URGENCIAS, aPagar, brl, parseMoney, somaVazia, useFinance, type Soma } from "../lib/finance";
 import { fmtShort, toISO, todayT } from "../lib/dates";
 import { MARCA_EXEMPLO } from "../lib/exemplos";
@@ -299,7 +300,9 @@ function LTh({ label, k, icon, st, cw, right, iconOnly }: { label: string; k: LK
 
 export function FinanceView({ onManageProjects, toast }: { onManageProjects: () => void; toast: (m: string) => void }) {
   const { projects, area, profileById } = useWorkspace();
-  const [qs] = useSearchParams();
+  const [qs, setQs] = useSearchParams();
+  const EX = useExercicios();
+  const [renomeando, setRenomeando] = useState<string | null>(null);
   const ativos = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const F = useFinance(ativos, toast);
   const [filtroStatus, setFiltroStatus] = useState<"todos" | ExpenseStatus>("todos");
@@ -350,8 +353,30 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       </div>
     );
   }
-  const t = F.totals.byProject.get(projeto.id) ?? { budget: 0, ...somaVazia() };
-  const linhas = F.lines.filter((l) => l.project_id === projeto.id);
+  const exs = EX.of(projeto.id);
+  const projLinhas = F.lines.filter((l) => l.project_id === projeto.id);
+  const alvoExp = alvo ? F.expenses.find((e) => e.id === alvo) : null;
+  const alvoLinha = alvoExp ? projLinhas.find((l) => l.id === alvoExp.line_id) : null;
+  const ex = exs.find((x) => x.id === (qs.get("e") ?? (alvoLinha ? exercicioDe(alvoLinha, exs) : null))) ?? exs[0] ?? null;
+  const linhas = ex ? projLinhas.filter((l) => exercicioDe(l, exs) === ex.id) : projLinhas;
+  const idsLinhas = new Set(linhas.map((l) => l.id));
+  const expsEx = F.expenses.filter((e) => e.project_id === projeto.id && idsLinhas.has(e.line_id));
+  const t = expsEx.reduce((a, e) => { a[e.status] += e.amount; return a; }, { budget: linhas.reduce((a, l) => a + l.amount, 0), ...somaVazia() });
+  const irExercicio = (id: string | null) => { const n = new URLSearchParams(qs); n.set("p", projeto.id); if (id) n.set("e", id); else n.delete("e"); n.delete("l"); setQs(n, { replace: true }); };
+  const novoExercicio = async () => {
+    const nome = exs.length ? `Ano ${exs.length + 1}` : "Ano 1";
+    const row = await EX.add(projeto.id, nome);
+    if (!row) return;
+    if (!exs.length) for (const l of projLinhas) void F.updateLine(l.id, { exercise_id: row.id });
+    irExercicio(row.id);
+    if (exs.length) setRenomeando(row.id);
+  };
+  const excluirExercicio = (e: { id: string; name: string }) => {
+    if (linhas.length || F.lines.some((l) => l.exercise_id === e.id)) { toast("Este exercício tem categorias. Remova ou mova as categorias antes de excluí-lo."); return; }
+    if (!confirm(`Excluir o exercício “${e.name}”?`)) return;
+    void EX.remove(e.id);
+    irExercicio(null);
+  };
   const corCat = (id: string) => CAT_COLORS[Math.max(0, linhas.findIndex((l) => l.id === id)) % CAT_COLORS.length]!;
   const kLine = (id: string) => F.totals.byLine.get(id) ?? somaVazia();
   const linhasOrd = ordenar(linhas, (l) => {
@@ -363,15 +388,15 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const urgRank = (u: Urgency | null) => URGENCIAS.find((x) => x.key === u)?.rank ?? 0;
   const quem = (e: Expense) => e.assignee_ids.map((id) => displayName(profileById.get(id))).join(", ");
   const ordenados = ordenar(
-    F.expenses.filter((e) => e.project_id === projeto.id && (filtroStatus === "todos" || e.status === filtroStatus) && (!filtroCat || e.line_id === filtroCat) && (!soPrazo || prazoCritico(e, hoje))),
+    expsEx.filter((e) => (filtroStatus === "todos" || e.status === filtroStatus) && (!filtroCat || e.line_id === filtroCat) && (!soPrazo || prazoCritico(e, hoje))),
     (e) => (sL.s.k === "date" ? e.date ?? "9999" : sL.s.k === "description" ? e.description : sL.s.k === "cat" ? catNome(e.line_id) : sL.s.k === "who" ? quem(e) || "\uffff" : sL.s.k === "amount" ? e.amount : sL.s.k === "urg" ? urgRank(e.urgency) : sL.s.k === "obs" ? e.remarks : ORDEM(e.status)),
     sL.s.dir,
     sL.s.k !== null,
   );
   // lançamento recém-criado fica no fim da lista até você ordenar de novo
   const lancs = [...ordenados.filter((e) => !novos.has(e.id)), ...ordenados.filter((e) => novos.has(e.id))];
-  const alertas = F.expenses.filter((e) => e.project_id === projeto.id && prazoCritico(e, hoje)).sort((a, b) => (a.date! < b.date! ? -1 : 1));
-  const novaCategoria = async (nome = "Nova categoria") => (await F.addLine(projeto.id, nome))?.id ?? null;
+  const alertas = expsEx.filter((e) => prazoCritico(e, hoje)).sort((a, b) => (a.date! < b.date! ? -1 : 1));
+  const novaCategoria = async (nome = "Nova categoria") => (await F.addLine(projeto.id, nome, 0, ex?.id ?? null))?.id ?? null;
   const novoLanc = async (over: Partial<Expense> = {}) => {
     const l = linhas.find((x) => x.id === (over.line_id ?? filtroCat)) ?? linhas[0];
     if (!l) { toast("Crie primeiro uma categoria de orçamento."); return; }
@@ -561,10 +586,10 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
         {expPop.anchor && (
           <Popover anchor={expPop.anchor} onClose={expPop.close} width={260}>
             <div className="sit-menu">
-              <div className="sm-h">Exportar — {projeto.name}</div>
-              <button className="opt" onClick={() => { expPop.close(); void pdfRelatorio({ projeto, lines: linhas, expenses: F.expenses.filter((e) => e.project_id === projeto.id), pessoas: profileById }, F.totals.byLine, areaInfo(area), hoje).catch(() => toast("Não foi possível gerar o PDF.")); }}><FileText size={15} /> Relatório em PDF</button>
-              <button className="opt" onClick={() => { expPop.close(); csvLancamentos([projeto], F.lines, F.expenses, profileById, slugNome(projeto.name)); }}><Download size={15} /> Lançamentos (CSV)</button>
-              <button className="opt" onClick={() => { expPop.close(); csvCategorias([projeto], F.lines, F.totals.byLine, slugNome(projeto.name)); }}><Download size={15} /> Categorias (CSV)</button>
+              <div className="sm-h">Exportar — {projeto.name}{ex ? ` · ${ex.name}` : ""}</div>
+              <button className="opt" onClick={() => { expPop.close(); void pdfRelatorio({ projeto: ex ? { ...projeto, name: `${projeto.name} — ${ex.name}` } : projeto, lines: linhas, expenses: expsEx, pessoas: profileById }, F.totals.byLine, areaInfo(area), hoje).catch(() => toast("Não foi possível gerar o PDF.")); }}><FileText size={15} /> Relatório em PDF</button>
+              <button className="opt" onClick={() => { expPop.close(); csvLancamentos([projeto], linhas, expsEx, profileById, slugNome(ex ? `${projeto.name}-${ex.name}` : projeto.name)); }}><Download size={15} /> Lançamentos (CSV)</button>
+              <button className="opt" onClick={() => { expPop.close(); csvCategorias([projeto], linhas, F.totals.byLine, slugNome(ex ? `${projeto.name}-${ex.name}` : projeto.name)); }}><Download size={15} /> Categorias (CSV)</button>
               <hr />
               <button className="opt" onClick={() => { expPop.close(); csvLancamentos(ativos, F.lines, F.expenses, profileById, "todos-os-projetos"); }}><Download size={15} /> Lançamentos de todos os projetos (CSV)</button>
               <button className="opt" onClick={() => { expPop.close(); csvCategorias(ativos, F.lines, F.totals.byLine, "todos-os-projetos"); }}><Download size={15} /> Categorias de todos os projetos (CSV)</button>
@@ -572,6 +597,26 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
           </Popover>
         )}
         {exemplo}
+      </div>
+      <div className="extabs" role="tablist" aria-label="Exercícios">
+        {exs.map((e) => {
+          const on = ex?.id === e.id;
+          return renomeando === e.id ? (
+            <input key={e.id} className="ex-in" autoFocus defaultValue={e.name} maxLength={40}
+              onFocus={(ev) => ev.currentTarget.select()}
+              onBlur={(ev) => { const v = ev.currentTarget.value.trim(); if (v && v !== e.name) void EX.rename(e.id, v); setRenomeando(null); }}
+              onKeyDown={(ev) => { if (ev.key === "Enter") ev.currentTarget.blur(); if (ev.key === "Escape") { ev.currentTarget.value = e.name; ev.currentTarget.blur(); } }} />
+          ) : (
+            <span key={e.id} className={`extab${on ? " on" : ""}`} style={{ ["--tc" as string]: projeto.color }}>
+              <button role="tab" aria-selected={on} onClick={() => irExercicio(e.id)} onDoubleClick={() => setRenomeando(e.id)} title="Duplo clique para renomear">{e.name}</button>
+              {on && <>
+                <button className="ex-ic" onClick={() => setRenomeando(e.id)} title="Renomear" aria-label="Renomear exercício"><Pencil size={12} /></button>
+                <button className="ex-ic" onClick={() => excluirExercicio(e)} title="Excluir exercício" aria-label="Excluir exercício"><X size={13} /></button>
+              </>}
+            </span>
+          );
+        })}
+        <button className="ex-add" onClick={() => void novoExercicio()}><Plus size={13} /> Novo exercício</button>
       </div>
       {alertas.length > 0 && (
         <div className="falert" role="status">

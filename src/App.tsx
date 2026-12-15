@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, CalendarDays, Check, ChevronDown, ChevronsUpDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Search, Settings, Table2, Wallet, X } from "lucide-react";
+import { BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUpDown, Columns3, GanttChartSquare, LogOut, PanelLeftClose, PanelLeftOpen, Search, Settings, Table2, Wallet, X } from "lucide-react";
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { DAY, toISO, todayT, toT } from "./lib/dates";
+import { ExerciciosProvider, useExercicios } from "./lib/exercicios";
 import { HorasPrompt } from "./components/HorasPrompt";
 import { AREAS, areasOf, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
@@ -118,7 +119,9 @@ function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => vo
   if (!AREAS.some((a) => a.key === area) || !(VIEWS.some((v) => v.key === view) || view === "financas" || view === "financas-projetos")) return <Navigate to="/mobilidade/tabela" replace />;
   return (
     <WorkspaceProvider area={area as Area} me={me} toast={toast}>
-      <Shell view={view as ViewKey} toast={toast} />
+      <ExerciciosProvider>
+        <Shell view={view as ViewKey} toast={toast} />
+      </ExerciciosProvider>
       <HorasPrompt />
     </WorkspaceProvider>
   );
@@ -131,6 +134,9 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const [quick, setQuick] = useState(false);
   const nav = useNavigate();
   const finP = new URLSearchParams(useLocation().search).get("p");
+  const finE = new URLSearchParams(useLocation().search).get("e");
+  const exs = useExercicios();
+  const [fechados, setFechados] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem("f.fecha") ?? "[]") as string[]); } catch { return new Set(); } });
   const [open, setOpen] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState<SettingsTab | null>(null);
   const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("f.side") !== "0"; } catch { return true; } });
@@ -208,12 +214,31 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           {seeAll && (
             <>
               <div className="side-label">Finanças</div>
-              {ws.projects.filter((p) => !p.archived).map((p, i) => (
-                <NavLink key={p.id} to={`/${area}/financas-projetos?p=${p.id}`} className={`nav${view === "financas-projetos" && (finP ? finP === p.id : i === 0) ? " on" : ""}`}>
-                  <i className="nav-dot" style={{ background: p.color }} />
-                  {p.name}
-                </NavLink>
-              ))}
+              {ws.projects.filter((p) => !p.archived).map((p, i) => {
+                const lista = exs.of(p.id);
+                const ativoP = view === "financas-projetos" && (finP ? finP === p.id : i === 0);
+                const aberto = lista.length > 0 && (ativoP || !fechados.has(p.id));
+                return (
+                  <div key={p.id} className="nav-grp">
+                    <div className="nav-row">
+                      <NavLink to={`/${area}/financas-projetos?p=${p.id}`} className={`nav${ativoP && !(lista.length && finE) ? " on" : ""}${ativoP && lista.length && finE ? " cur" : ""}`}>
+                        <i className="nav-dot" style={{ background: p.color }} />
+                        {p.name}
+                      </NavLink>
+                      {lista.length > 0 && (
+                        <button className={`nav-exp${aberto ? " open" : ""}`} aria-label={aberto ? "Recolher exercícios" : "Expandir exercícios"} onClick={() => setFechados((c) => { const n = new Set(c); if (aberto) n.add(p.id); else n.delete(p.id); try { localStorage.setItem("f.fecha", JSON.stringify([...n])); } catch { /* ignora */ } return n; })}>
+                          <ChevronRight size={14} />
+                        </button>
+                      )}
+                    </div>
+                    {aberto && lista.map((e, j) => (
+                      <NavLink key={e.id} to={`/${area}/financas-projetos?p=${p.id}&e=${e.id}`} className={`nav sub${ativoP && (finE ? finE === e.id : j === 0) ? " on" : ""}`}>
+                        {e.name}
+                      </NavLink>
+                    ))}
+                  </div>
+                );
+              })}
               {ws.projects.every((p) => p.archived) && (
                 <button className="nav" onClick={() => setShowSettings("projetos")}><Wallet />Criar projeto</button>
               )}
