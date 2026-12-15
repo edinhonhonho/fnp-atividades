@@ -199,7 +199,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                     <g>
                       {faixas.map((f) => (
                         <g key={f.id} onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, html: [`Planejado · ${f.name}`, `${displayName(p)} · ${f.raw}% da dedicação${st.ptot !== 100 ? ` (${pct(f.pct)} do total planejado)` : ""}`] })}>
-                          <rect x={lx - 3} y={f.y1 + (f.last ? 0 : 2)} width={6} height={Math.max(f.y0 - f.y1 - (f.last ? 0 : 2), 0)} rx={f.first || f.last ? 3 : 0} fill={f.color} fillOpacity={0.5} />
+                          <rect x={lx - 3} y={f.y1 + (f.last ? 0 : 2)} width={6} height={Math.max(f.y0 - f.y1 - (f.last ? 0 : 2), 0)} rx={3} fill={f.color} fillOpacity={0.5} />
                           <rect x={lx - 5} y={f.y1} width={lw + 10} height={Math.max(f.y0 - f.y1, 1)} fill="transparent" />
                           {f.y0 - f.y1 >= 13 && <text x={lx + 9} y={(f.y0 + f.y1) / 2 + 4} fontSize={11} fontWeight={600} fill="#1f2933">{folga ? `${f.raw}% ${f.name.length > 11 ? f.name.slice(0, 10) + "…" : f.name}` : `${f.raw}%`}</text>}
                         </g>
