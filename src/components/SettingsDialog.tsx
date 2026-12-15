@@ -121,41 +121,48 @@ function MembersPanel() {
         ))}
       </div>
 
-      <div className="pp-table">
-        <div className={`pp-th${isAdmin ? " adm" : ""}`}><span>Pessoa</span><span>Gerência</span><span>Função</span><span>Alocação por projeto</span>{isAdmin && <span>Administrador</span>}</div>
+      <div className="mc-list">
         {lista.length === 0 && <div className="pnl-vazio"><Users size={22} /><b>Ninguém encontrado</b><span>Tente outro nome ou limpe o filtro.</span></div>}
         {lista.map((p) => (
-          <div key={p.id} className={`pp${isAdmin ? " adm" : ""}${aguarda(p) ? " wait" : ""}`}>
-            <div className="pp-who">
+          <div key={p.id} className={`mc${aguarda(p) ? " wait" : ""}`}>
+            <div className="mc-top">
               <Avatar p={p} size={34} />
               <div className="pp-nm">
                 <b>{displayName(p)}{p.id === me?.id ? <span className="pp-you">você</span> : null}</b>
                 <small>{p.email}</small>
               </div>
+              {isAdmin && (
+                <label className="mc-adm">
+                  <span>Administrador</span>
+                  <Switch on={p.is_admin} label="Administrador" onChange={async (v) => {
+                    if (p.id === me?.id && !v) {
+                      if (!team.some((x) => x.id !== p.id && x.is_admin) && !confirm("Você é o único administrador. Se deixar de ser, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
+                      if (!confirm("Deixar de ser administrador? Você perde o acesso a estas opções.")) return;
+                      await updateProfile(p.id, { is_admin: false });
+                      setTimeout(() => location.reload(), 600);
+                    } else void updateProfile(p.id, { is_admin: v });
+                  }} />
+                </label>
+              )}
             </div>
-            <div>
-              {gestor
-                ? <Select value={p.gerencia ?? ""} options={optsGer(p)} onChange={(v) => void updateProfile(p.id, { gerencia: (v || null) as Area | null })} className={aguarda(p) ? "warn" : ""} />
-                : <span>{short(p.gerencia) ?? "Todas as gerências"}</span>}
-            </div>
-            <div>
-              {isAdmin
-                ? <Select value={p.role} options={optsFun} onChange={(v) => void updateProfile(p.id, { role: v as Role })} />
-                : <span className={`pp-role${p.role !== "membro" ? " g" : ""}`}>{ROLE_LABEL[p.role]}</span>}
-            </div>
-            <div><AllocCell person={p} editable={gestor || p.id === me?.id} /></div>
-            {isAdmin && (
+            <div className="mc-fields">
               <div>
-                <Switch on={p.is_admin} label="Administrador" onChange={async (v) => {
-                  if (p.id === me?.id && !v) {
-                    if (!team.some((x) => x.id !== p.id && x.is_admin) && !confirm("Você é o único administrador. Se deixar de ser, ninguém mais poderá alterar funções até que alguém seja promovido pelo banco. Continuar?")) return;
-                    if (!confirm("Deixar de ser administrador? Você perde o acesso a estas opções.")) return;
-                    await updateProfile(p.id, { is_admin: false });
-                    setTimeout(() => location.reload(), 600);
-                  } else void updateProfile(p.id, { is_admin: v });
-                }} />
+                <span className="mc-lb">Gerência</span>
+                {gestor
+                  ? <Select value={p.gerencia ?? ""} options={optsGer(p)} onChange={(v) => void updateProfile(p.id, { gerencia: (v || null) as Area | null })} className={aguarda(p) ? "warn" : ""} />
+                  : <span>{short(p.gerencia) ?? "Todas as gerências"}</span>}
               </div>
-            )}
+              <div>
+                <span className="mc-lb">Função</span>
+                {isAdmin
+                  ? <Select value={p.role} options={optsFun} onChange={(v) => void updateProfile(p.id, { role: v as Role })} />
+                  : <span className={`pp-role${p.role !== "membro" ? " g" : ""}`}>{ROLE_LABEL[p.role]}</span>}
+              </div>
+              <div>
+                <span className="mc-lb">Alocação por projeto</span>
+                <AllocCell person={p} editable={gestor || p.id === me?.id} />
+              </div>
+            </div>
           </div>
         ))}
       </div>

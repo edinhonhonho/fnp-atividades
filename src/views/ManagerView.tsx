@@ -115,9 +115,9 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
   const totH = data.stacks.reduce((s, x) => s + x.h, 0);
 
   // geometria do gráfico
-  const H = 440, padL = 44, padB = 76, padT = 8, plotH = H - padT - padB;
+  const H = 430, padL = 44, padB = 66, padT = 8, plotH = H - padT - padB;
   const n = Math.max(data.stacks.length, 1);
-  const slot = (w - padL - 8) / n, bw = Math.min(slot * 0.38, 76), gap = 6; // duas barras por pessoa: planejado e realizado
+  const slot = (w - padL - 8) / n, bw = Math.min(slot * 0.5, 100); // uma barra por pessoa (realizado); o plano aparece como traços
 
   return (
     <div className="mgr">
@@ -147,7 +147,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
 
       <section className="mgr-card">
         <h3>Como cada pessoa divide o tempo entre os projetos</h3>
-        <p className="muted">À esquerda de cada pessoa, a alocação planejada (definida em Configurações → Membros); à direita, o que as horas registradas no período mostram.</p>
+        <p className="muted">A barra mostra o que as horas registradas no período indicam. Os traços escuros marcam onde cada projeto terminaria se a alocação planejada (Configurações → Membros) fosse seguida.</p>
         <div ref={box} className="chart-box" onMouseLeave={() => setTip(null)}>
           <svg width={w} height={H} fontFamily="Inter, system-ui, sans-serif" role="img" aria-label="Barras empilhadas de dedicação por pessoa">
             {[0, 25, 50, 75, 100].map((v) => {
@@ -161,50 +161,48 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
             })}
             {!data.stacks.length && <text x={w / 2} y={H / 2} textAnchor="middle" fill="#8a94a1" fontSize={14}>Sem horas registradas neste período.</text>}
             {data.stacks.map((st, i) => {
-              const x0 = padL + slot * i + (slot - (bw * 2 + gap)) / 2;
+              const x = padL + slot * i + (slot - bw) / 2 - (slot > bw + 120 ? 28 : 0);
               const p = profileById.get(st.p);
               const [first, ...rest] = displayName(p).split(" ");
-              const bar = (x: number, segs: { id: string; h: number; pct: number; color: string; name: string; raw?: number }[], planned: boolean, vazio: boolean) => {
-                let yb = padT + plotH;
-                return (
-                  <g>
-                    {vazio && <rect x={x} y={padT} width={bw} height={plotH} rx={4} fill="#f6f7f8" stroke="#e1e5ea" strokeDasharray="4 4" />}
-                    {vazio && planned && <text x={x + bw / 2} y={padT + plotH / 2} textAnchor="middle" fontSize={11} fill="#9aa3ae">sem plano</text>}
-                    {segs.map((s, j) => {
-                      const h = s.pct * plotH, y0 = yb - h;
-                      yb = y0;
-                      const last = j === segs.length - 1;
-                      const dark = planned || s.color === "#e0a213";
-                      const fg = dark ? "#1f2933" : "#fff";
-                      const tip = planned
-                        ? `${displayName(p)} · planejado ${s.raw}% da dedicação${st.ptot !== 100 ? ` (${pct(s.pct)} do total planejado)` : ""}`
-                        : `${displayName(p)} · ${pct(s.pct)} · ${fmtHours(s.h)}`;
-                      return (
-                        <g key={s.id} onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, html: [`${planned ? "Planejado" : "Realizado"} · ${s.name}`, tip] })}>
-                          <rect x={x} y={y0 + (last ? 0 : 2)} width={bw} height={Math.max(h - (last ? 0 : 2), 0)} rx={j === 0 || last ? 4 : 0} fill={s.color} fillOpacity={planned ? 0.38 : 1} stroke={planned ? s.color : undefined} strokeWidth={planned ? 1.5 : 0} strokeDasharray={planned ? "5 3" : undefined} />
-                          {h >= 30 && bw >= 44 ? (
-                            <>
-                              <text x={x + bw / 2} y={y0 + h / 2 + (h >= 44 ? -1 : 4)} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={bw > 64 ? 17 : 14} fill={fg} pointerEvents="none">{pct(s.pct)}</text>
-                              {h >= 44 && <text x={x + bw / 2} y={y0 + h / 2 + 14} textAnchor="middle" fontSize={10.5} fill={fg} pointerEvents="none">{s.name.length > 11 ? s.name.slice(0, 10) + "…" : s.name}</text>}
-                            </>
-                          ) : h >= 15 ? (
-                            <text x={x + bw / 2} y={y0 + h / 2 + 4} textAnchor="middle" fontWeight={700} fontSize={10.5} fill={fg} pointerEvents="none">{pct(s.pct)}</text>
-                          ) : null}
-                        </g>
-                      );
-                    })}
-                  </g>
-                );
-              };
-              const cx = x0 + bw + gap / 2;
+              const cx = x + bw / 2;
+              let yb = padT + plotH;
+              // fim planejado de cada projeto (acumulado), na mesma ordem em que o realizado é empilhado
+              let acc = 0;
+              const marcas = st.psegs.slice(0, -1).map((s) => { acc += s.pct; return { ...s, y: padT + plotH * (1 - acc) }; });
+              const folga = slot - bw > 130;
               return (
                 <g key={st.p}>
-                  {bar(x0, st.psegs, true, !st.psegs.length)}
-                  {bar(x0 + bw + gap, st.segs, false, !st.base)}
-                  <text x={x0 + bw / 2} y={padT + plotH + 15} textAnchor="middle" fontSize={10.5} fill="#8a94a1">Planejado</text>
-                  <text x={x0 + bw + gap + bw / 2} y={padT + plotH + 15} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#4b5663">Realizado</text>
-                  <text x={cx} y={padT + plotH + 38} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{first}</text>
-                  {rest.length > 0 && <text x={cx} y={padT + plotH + 54} textAnchor="middle" fontSize={11.5} fill="#8a94a1">{rest.join(" ")}</text>}
+                  {!st.base && <rect x={x} y={padT} width={bw} height={plotH} rx={4} fill="#f3f4f6" />}
+                  {st.segs.map((s, j) => {
+                    const h = s.pct * plotH, y0 = yb - h;
+                    yb = y0;
+                    const last = j === st.segs.length - 1;
+                    const fg = s.color === "#e0a213" ? "#1f2933" : "#fff";
+                    return (
+                      <g key={s.id}
+                        onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, html: [s.name, `${displayName(p)} · realizado ${pct(s.pct)} · ${fmtHours(s.h)}${st.pm.get(s.id) ? ` · planejado ${pct(st.pm.get(s.id)! / st.ptot)}` : ""}`] })}>
+                        <rect x={x} y={y0 + (last ? 0 : 2)} width={bw} height={Math.max(h - (last ? 0 : 2), 0)} rx={j === 0 || last ? 4 : 0} fill={s.color} />
+                        {h >= 40 && bw >= 56 ? (
+                          <>
+                            <text x={cx} y={y0 + h / 2 - 1} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={bw > 90 ? 20 : 16} fill={fg} pointerEvents="none">{pct(s.pct)}</text>
+                            <text x={cx} y={y0 + h / 2 + 16} textAnchor="middle" fontSize={12} fill={fg} pointerEvents="none">{s.name.length > 14 ? s.name.slice(0, 13) + "…" : s.name}</text>
+                          </>
+                        ) : h >= 16 && bw >= 36 ? (
+                          <text x={cx} y={y0 + h / 2 + 4} textAnchor="middle" fontWeight={700} fontSize={11} fill={fg} pointerEvents="none">{pct(s.pct)}</text>
+                        ) : null}
+                      </g>
+                    );
+                  })}
+                  {marcas.map((m) => (
+                    <g key={m.id} onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, html: [`Planejado · ${m.name}`, `${displayName(p)} · ${m.raw}% da dedicação${st.ptot !== 100 ? ` (${pct(m.pct)} do total planejado)` : ""}. O traço marca onde o projeto terminaria na barra.`] })}>
+                      <line x1={x - 8} x2={x + bw + 8} y1={m.y} y2={m.y} stroke="#1f2933" strokeWidth={2} strokeDasharray="5 3" />
+                      <rect x={x - 8} y={m.y - 6} width={bw + 16 + (folga ? 90 : 34)} height={12} fill="transparent" />
+                      <text x={x + bw + 12} y={m.y + 4} fontSize={11} fontWeight={600} fill="#1f2933">{folga ? `plano ${m.name.length > 10 ? m.name.slice(0, 9) + "…" : m.name} ${m.raw}%` : `${m.raw}%`}</text>
+                    </g>
+                  ))}
+                  <text x={cx} y={padT + plotH + 22} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{first}</text>
+                  {rest.length > 0 && <text x={cx} y={padT + plotH + 38} textAnchor="middle" fontSize={11.5} fill="#8a94a1">{rest.join(" ")}</text>}
+                  {!st.psegs.length && <text x={cx} y={padT + plotH + (rest.length ? 54 : 38)} textAnchor="middle" fontSize={11} fill="#b0b7c1">sem plano</text>}
                 </g>
               );
             })}
@@ -215,7 +213,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
           {data.projIds.map((id) => (
             <span key={id}><i style={{ background: projectById.get(id)?.color ?? "#9aa3ae" }} />{projectById.get(id)?.name ?? "Sem projeto"}</span>
           ))}
-          <span className="muted">Tracejado e claro = planejado · cor cheia = realizado</span>
+          <span className="muted">Barra = realizado · traço escuro = fim planejado de cada projeto</span>
         </div>
       </section>
 

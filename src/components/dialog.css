@@ -175,3 +175,17 @@
 .aloc-cancel:hover { background: var(--hover); }
 .aloc-save { border: 0; background: var(--navy); color: #fff; }
 .aloc-save:hover { filter: brightness(1.15); }
+
+/* membros: cartões em duas linhas */
+.mc-list { display: flex; flex-direction: column; gap: 10px; }
+.mc { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 12px; background: #fff; transition: border-color 0.12s; }
+.mc:hover { border-color: #c9d1dc; }
+.mc.wait { background: #fffaee; border-color: #f2dba0; }
+.mc-top { display: flex; align-items: center; gap: 11px; }
+.mc-top .pp-nm { flex: 1; min-width: 0; }
+.mc-adm { display: inline-flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
+.mc-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 14px; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line-2); align-items: start; }
+.mc-lb { display: block; font-size: 11px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
+.mc-fields .aloc-btn { padding-left: 0; padding-right: 0; border-color: transparent; min-height: 34px; }
+.mc-fields .aloc-btn:not(:disabled):hover { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 860px) { .mc-fields { grid-template-columns: 1fr 1fr; } .mc-fields > :last-child { grid-column: 1 / -1; } }
