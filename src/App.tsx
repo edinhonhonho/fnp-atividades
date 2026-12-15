@@ -139,7 +139,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setQuick((v) => !v); }
-      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && viewRef.current !== "tabela") {
+      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const el = e.target as HTMLElement | null;
         if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
         if (document.querySelector(".dlg, .pop, .peek, .sel-menu")) return;
@@ -180,7 +180,6 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
     if (t) setOpen(t.id);
   };
   const newTaskRef = useRef(newTask); newTaskRef.current = newTask;
-  const viewRef = useRef<string>(view); viewRef.current = view;
   const closePeek = useCallback(() => setOpen(null), []);
   const signOut = () => supabase?.auth.signOut();
 
@@ -196,12 +195,6 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           </div>
         </div>
         <div className="side-scroll">
-          <button className="nav gsearch" onClick={() => setQuick(true)} title="Busca global (Ctrl+K)">
-            <Search />
-            Buscar
-            <kbd className="kbd">Ctrl K</kbd>
-          </button>
-          <div className="side-label">Gerência</div>
           <GerenciaSwitch area={area} options={AREAS.filter((a) => areasOf(me).includes(a.key))} onPick={(v) => nav(`/${v}/${view}`)} />
 
           <div className="side-label">Atividades</div>
@@ -228,7 +221,11 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
           )}
         </div>
         <div className="side-foot">
-          <div className="side-tip"><kbd className="kbd">Ctrl B</kbd> expande/oculta o menu</div>
+          <div className="side-tips">
+            <div><kbd className="kbd">N</kbd> nova atividade</div>
+            <div><kbd className="kbd">Ctrl K</kbd> busca global</div>
+            <div><kbd className="kbd">Ctrl B</kbd> expande/oculta o menu</div>
+          </div>
           <div className="user">
             <Avatar p={me} size={28} />
             <div className="nm">{displayName(me)}<small>{me?.email}</small></div>

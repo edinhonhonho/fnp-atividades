@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Clock, CornerDownRight, FileText, Flag, Layers, Maximize2, Plus, Tag, Type, User } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { type Task } from "../lib/types";
@@ -151,18 +151,6 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
     );
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      if (document.querySelector(".dlg, .pop, .peek")) return;
-      e.preventDefault();
-      void addRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const current = GROUPS.find((g) => g.k === groupBy) ?? GROUPS[0]!;
   return (
@@ -205,7 +193,7 @@ export function TableView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: strin
             {flatten(rows, kidsVis, folded).map(renderRow)}
             <tr className="add-row">
               <td colSpan={span}>
-                <button onClick={() => add()}><Plus size={15} /> Nova atividade <kbd className="kbd">N</kbd></button>
+                <button onClick={() => add()}><Plus size={15} /> Nova atividade</button>
               </td>
             </tr>
           </tbody>
