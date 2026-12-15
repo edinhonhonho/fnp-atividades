@@ -65,7 +65,7 @@
 .pp-search:focus-within { border-color: var(--blue-600); }
 .pp-search input { flex: 1; border: 0; outline: 0; font-size: 13px; background: none; min-width: 0; }
 .pp-table { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.pp-th, .pp { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr); gap: 12px; align-items: center; padding: 0 14px; }
+.pp-th, .pp { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.25fr); gap: 12px; align-items: center; padding: 0 14px; }
 .pp-th { height: 34px; font-size: 11.5px; font-weight: 600; color: var(--ink-3); background: #fbfbfc; border-bottom: 1px solid var(--line); }
 .pp { padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line-2); font-size: 13px; }
 .pp:last-child { border-bottom: 0; }
@@ -139,10 +139,39 @@
 .chip.on span { background: rgba(255, 255, 255, 0.2); color: #fff; }
 .chip.warn:not(.on) span { background: #fde9b8; color: #8a5a00; }
 .pp-search { width: 100%; }
-.pp-th.adm, .pp.adm { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(0, 0.9fr) 96px; }
+.pp-th.adm, .pp.adm { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.2fr) 88px; }
 .sw-t { width: 38px; height: 22px; border-radius: 999px; border: 0; background: #cdd4dd; padding: 2px; display: flex; cursor: pointer; transition: background 0.15s; }
 .sw-t i { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
 .sw-t.on { background: var(--blue-600); }
 .sw-t.on i { transform: translateX(16px); }
 .sel.gsw { height: 38px; font-weight: 600; border-radius: 9px; margin: 2px 0 4px; width: 100%; }
 .gsw-one { height: 38px; display: flex; align-items: center; padding: 0 10px; font-weight: 600; font-size: 13px; border: 1px solid var(--line); border-radius: 9px; margin: 2px 0 4px; }
+
+/* alocação */
+.aloc-btn { width: 100%; min-height: 32px; display: flex; flex-direction: column; justify-content: center; gap: 4px; align-items: stretch; text-align: left; padding: 4px 8px; border: 1px solid transparent; border-radius: 7px; background: none; cursor: pointer; font-size: 12px; color: var(--ink-2); }
+.aloc-btn:not(:disabled):hover { background: #fff; border-color: #c5ccd6; }
+.aloc-btn:disabled { cursor: default; }
+.aloc-btn .ph { color: var(--ink-3); border: 1px dashed #c5ccd6; border-radius: 7px; padding: 5px 10px; font-weight: 600; align-self: flex-start; }
+.aloc-btn:not(:disabled):hover .ph { color: var(--navy); border-color: var(--navy); }
+.aloc-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: var(--line-2); gap: 2px; }
+.aloc-bar i { display: block; height: 100%; }
+.aloc-btn small { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aloc-pop { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+.aloc-pop b { font-size: 14px; color: var(--navy); }
+.aloc-pop p { margin: 0 0 4px; font-size: 12px; }
+.aloc-row { display: grid; grid-template-columns: 10px 1fr 64px 14px; align-items: center; gap: 9px; font-size: 13px; }
+.aloc-row i { width: 10px; height: 10px; border-radius: 3px; }
+.aloc-row input { height: 30px; border: 1px solid var(--line); border-radius: 7px; padding: 0 9px; text-align: right; font: inherit; font-weight: 600; width: 100%; }
+.aloc-row input:focus { outline: 0; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16, 55, 88, 0.1); }
+.aloc-row em { font-style: normal; color: var(--ink-3); font-size: 12px; }
+.aloc-tot { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--ink-2); }
+.aloc-tot b { font-size: 15px; color: var(--ink); }
+.aloc-tot small { margin-left: auto; font-size: 11.5px; color: var(--ink-3); }
+.aloc-tot.ok b, .aloc-tot.ok small { color: #1c8846; }
+.aloc-tot.bad b, .aloc-tot.bad small { color: #c0392b; }
+.aloc-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.aloc-act button { height: 32px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.aloc-cancel { border: 1px solid var(--line); background: #fff; color: var(--ink-2); }
+.aloc-cancel:hover { background: var(--hover); }
+.aloc-save { border: 0; background: var(--navy); color: #fff; }
+.aloc-save:hover { filter: brightness(1.15); }

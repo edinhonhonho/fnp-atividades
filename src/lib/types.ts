@@ -14,6 +14,8 @@ export interface Profile {
   /** Administrador do sistema (não é uma função): define funções e administradores. */
   is_admin: boolean;
   capacity_hours: number;
+  /** % planejado da dedicação por projeto: { projectId: pct } */
+  allocation?: Record<string, number> | null;
   active: boolean;
 }
 

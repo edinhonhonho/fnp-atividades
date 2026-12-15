@@ -32,3 +32,4 @@
 .mgr-step .mgr-now { margin-left: 4px; font-size: 12px; }
 .mgr-dates { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; }
 .mgr-sum b { color: var(--ink); }
+.mgr .mt td .plan { display: block; font-size: 11px; color: var(--ink-3); font-weight: 500; margin-top: 1px; }

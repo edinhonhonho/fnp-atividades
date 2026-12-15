@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { FolderKanban, Search, Users, X } from "lucide-react";
 import { useWorkspace } from "../lib/store";
-import { AREAS, isGestor, type Area, type Role } from "../lib/types";
-import { Avatar, displayName } from "./ui";
+import { AREAS, isGestor, type Area, type Profile, type Role } from "../lib/types";
+import { Avatar, Popover, displayName, usePop } from "./ui";
 import { ProjectsPanel } from "./ProjectsDialog";
 import { Select } from "./Select";
 import "./dialog.css";
@@ -18,6 +18,70 @@ export type SettingsTab = "projetos" | "membros";
 
 function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={`sw-t${on ? " on" : ""}`} onClick={() => onChange(!on)}><i /></button>;
+}
+
+/** Editor de alocação planejada: % da dedicação da pessoa em cada projeto. */
+function AllocCell({ person, editable }: { person: Profile; editable: boolean }) {
+  const { allProjects, updateProfile } = useWorkspace();
+  const pop = usePop();
+  const aloc = person.allocation ?? {};
+  const lista = allProjects.filter((p) => !p.archived && (!person.gerencia || p.area === person.gerencia));
+  const [rascunho, setRascunho] = useState<Record<string, string>>({});
+  const abrir = (e: { currentTarget: HTMLElement }) => {
+    setRascunho(Object.fromEntries(lista.map((p) => [p.id, aloc[p.id] ? String(aloc[p.id]) : ""])));
+    pop.open(e);
+  };
+  const num = (v: string) => Math.max(0, Math.min(100, Math.round(Number(v.replace(",", ".")) || 0)));
+  const total = lista.reduce((s, p) => s + num(rascunho[p.id] ?? ""), 0);
+  const salvar = () => {
+    const novo: Record<string, number> = {};
+    for (const p of lista) if (num(rascunho[p.id] ?? "") > 0) novo[p.id] = num(rascunho[p.id]!);
+    // preserva alocações de projetos que não estão na lista (outra gerência)
+    for (const [k, v] of Object.entries(aloc)) if (!lista.some((p) => p.id === k) && v > 0) novo[k] = v;
+    void updateProfile(person.id, { allocation: novo });
+    pop.close();
+  };
+  const itens = allProjects.filter((p) => aloc[p.id] > 0);
+  const soma = itens.reduce((s, p) => s + aloc[p.id]!, 0);
+  return (
+    <>
+      <button className="aloc-btn" disabled={!editable} onClick={abrir} title={editable ? "Definir alocação por projeto" : undefined}>
+        {itens.length === 0 ? (
+          <span className="ph">{editable ? "Definir" : "—"}</span>
+        ) : (
+          <>
+            <span className="aloc-bar">{itens.map((p) => <i key={p.id} style={{ width: `${(aloc[p.id]! / Math.max(soma, 100)) * 100}%`, background: p.color }} />)}</span>
+            <small>{itens.slice(0, 2).map((p) => `${aloc[p.id]}% ${p.name}`).join(" · ")}{itens.length > 2 ? ` +${itens.length - 2}` : ""}</small>
+          </>
+        )}
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={300}>
+          <div className="aloc-pop">
+            <b>Alocação de {displayName(person).split(" ")[0]}</b>
+            <p className="muted">Quanto da dedicação vai para cada projeto.</p>
+            {lista.length === 0 && <p className="muted">Nenhum projeto disponível.</p>}
+            {lista.map((p) => (
+              <label key={p.id} className="aloc-row">
+                <i style={{ background: p.color }} />
+                <span>{p.name}</span>
+                <input inputMode="numeric" placeholder="0" value={rascunho[p.id] ?? ""} onChange={(e) => setRascunho({ ...rascunho, [p.id]: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} onKeyDown={(e) => e.key === "Enter" && salvar()} />
+                <em>%</em>
+              </label>
+            ))}
+            <div className={`aloc-tot${total === 100 ? " ok" : total > 100 ? " bad" : ""}`}>
+              <span>Total</span><b>{total}%</b>
+              <small>{total === 100 ? "Fechado" : total > 100 ? "Passou de 100%" : total === 0 ? "" : `Faltam ${100 - total}%`}</small>
+            </div>
+            <div className="aloc-act">
+              <button className="aloc-cancel" onClick={pop.close}>Cancelar</button>
+              <button className="aloc-save" onClick={salvar}>Salvar</button>
+            </div>
+          </div>
+        </Popover>
+      )}
+    </>
+  );
 }
 
 function MembersPanel() {
@@ -58,7 +122,7 @@ function MembersPanel() {
       </div>
 
       <div className="pp-table">
-        <div className={`pp-th${isAdmin ? " adm" : ""}`}><span>Pessoa</span><span>Gerência</span><span>Função</span>{isAdmin && <span>Administrador</span>}</div>
+        <div className={`pp-th${isAdmin ? " adm" : ""}`}><span>Pessoa</span><span>Gerência</span><span>Função</span><span>Alocação por projeto</span>{isAdmin && <span>Administrador</span>}</div>
         {lista.length === 0 && <div className="pnl-vazio"><Users size={22} /><b>Ninguém encontrado</b><span>Tente outro nome ou limpe o filtro.</span></div>}
         {lista.map((p) => (
           <div key={p.id} className={`pp${isAdmin ? " adm" : ""}${aguarda(p) ? " wait" : ""}`}>
@@ -79,6 +143,7 @@ function MembersPanel() {
                 ? <Select value={p.role} options={optsFun} onChange={(v) => void updateProfile(p.id, { role: v as Role })} />
                 : <span className={`pp-role${p.role !== "membro" ? " g" : ""}`}>{ROLE_LABEL[p.role]}</span>}
             </div>
+            <div><AllocCell person={p} editable={gestor || p.id === me?.id} /></div>
             {isAdmin && (
               <div>
                 <Switch on={p.is_admin} label="Administrador" onChange={async (v) => {

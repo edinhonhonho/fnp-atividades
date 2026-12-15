@@ -1,6 +1,15 @@
 import type { Profile, Project, Task, Status } from "./types";
 import { DAY, toISO, todayT } from "./dates";
 
+const ALOC: Record<string, Record<string, number>> = {
+  "u-joao": { "p-mut": 40, "p-amb": 30, "p-core": 30 },
+  "u-lucas": { "p-goo": 70, "p-amb": 30 },
+  "u-mayumi": { "p-mut": 60, "p-vit": 40 },
+  "u-isabela": { "p-vit": 50, "p-core": 50 },
+  "u-santiago": { "p-goo": 50, "p-mut": 50 },
+  "u-edinho": { "p-goo": 60, "p-amb": 20, "p-core": 20 },
+};
+
 /** Dados fictícios para o modo demonstração (quando o Supabase não está configurado). */
 export function demoData() {
   const people: [string, string][] = [
@@ -21,6 +30,7 @@ export function demoData() {
     role: i === 0 ? "gerente" : "membro",
     is_admin: id === "u-edinho",
     capacity_hours: 40,
+    allocation: ALOC[id] ?? {},
     active: true,
   }));
   const pj = (id: string, name: string, color: string, position: number): Project => ({ id, area: "mobilidade", name, color, position, archived: false });
