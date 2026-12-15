@@ -13,7 +13,7 @@ import { TaskPeek } from "./components/TaskPeek";
 import { QuickSearch } from "./components/QuickSearch";
 import { SettingsDialog, type SettingsTab } from "./components/SettingsDialog";
 import { Select } from "./components/Select";
-import { Avatar, Popover, displayName, usePop } from "./components/ui";
+import { Avatar, DateMenu, Popover, displayName, usePop } from "./components/ui";
 import { TableView } from "./views/TableView";
 import { BoardView } from "./views/BoardView";
 import { TimelineView } from "./views/TimelineView";
@@ -384,6 +384,7 @@ function noPeriodo(t: { title: string; start_date: string | null; end_date: stri
 
 function FilterDate({ value, onChange }: { value: Faixa; onChange: (v: Faixa) => void }) {
   const pop = usePop();
+  const [campo, setCampo] = useState<"from" | "to" | null>(null);
   const on = !!(value.from || value.to);
   const hoje = todayT();
   const dow = new Date(hoje).getUTCDay();
@@ -405,7 +406,7 @@ function FilterDate({ value, onChange }: { value: Faixa; onChange: (v: Faixa) =>
         <CalendarDays size={13} /> {label} <ChevronDown size={13} />
       </button>
       {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={pop.close} width={250}>
+        <Popover anchor={pop.anchor} onClose={() => { pop.close(); setCampo(null); }} width={260}>
           <div className="pop-label">Período</div>
           {presets.map(([l, r]) => (
             <button key={l} className="opt" onClick={() => { onChange(r); pop.close(); }}>
@@ -415,10 +416,25 @@ function FilterDate({ value, onChange }: { value: Faixa; onChange: (v: Faixa) =>
           <hr />
           <div className="pop-label">Personalizado</div>
           <div className="fdate">
-            <label>De<input type="date" value={value.from ?? ""} max={value.to ?? undefined} onChange={(e) => onChange({ ...value, from: e.target.value || null })} /></label>
-            <label>Até<input type="date" value={value.to ?? ""} min={value.from ?? undefined} onChange={(e) => onChange({ ...value, to: e.target.value || null })} /></label>
+            {(["from", "to"] as const).map((k) => (
+              <button key={k} className={`fd${campo === k ? " on" : ""}`} onClick={() => setCampo(campo === k ? null : k)}>
+                <small>{k === "from" ? "De" : "Até"}</small>
+                <span className={value[k] ? "" : "ph"}>{value[k] ? fmtShort(value[k]) : "Escolher"}</span>
+              </button>
+            ))}
           </div>
-          <div className="fdate-note">Mostra atividades cujo início, fim ou prazo caem no período.</div>
+          {campo && (
+            <DateMenu
+              key={campo}
+              value={value[campo]}
+              onPick={(d) => {
+                const nv = { ...value, [campo]: d };
+                if (nv.from && nv.to && nv.from > nv.to) { if (campo === "from") nv.to = d; else nv.from = d; }
+                onChange(nv);
+                setCampo(campo === "from" && d && !nv.to ? "to" : null);
+              }}
+            />
+          )}
           {on && <button className="opt" onClick={() => { onChange({ from: null, to: null }); pop.close(); }}><X size={13} /> Limpar período</button>}
         </Popover>
       )}
