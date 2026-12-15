@@ -25,10 +25,10 @@ export function HorasPrompt() {
   return (
     <div className="hp" role="alertdialog" aria-label="Informar horas">
       <button className="hp-x" onClick={dispensarHoras} aria-label="Fechar"><X size={14} /></button>
-      <div className="hp-h"><Clock size={16} /><b>Concluída sem horas registradas</b></div>
-      <p><span className="hp-t">{horasPendente.title}</span> não tem tempo informado. Quanto tempo foi gasto nela?</p>
+      <div className="hp-h"><span className="hp-ic"><Clock size={20} /></span><div><b>Quanto tempo levou?</b><small>Atividade concluída sem horas registradas</small></div></div>
+      <p className="hp-t">{horasPendente.title || "Sem título"}</p>
       <div className="hp-quick">
-        {[1, 2, 4, 8, 16].map((h) => <button key={h} onClick={() => salvar(h)}>{h} h</button>)}
+        {[[0.5, "30 min"], [1, "1 h"], [2, "2 h"], [3, "3 h"], [4, "4 h"]].map(([h, l]) => <button key={h} onClick={() => salvar(h as number)}>{l}</button>)}
       </div>
       <div className="hp-row">
         <label>
