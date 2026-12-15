@@ -177,3 +177,4 @@ th:hover > .rz::after, .rz:active::after { background: #b8c4d4; }
 .fdate .fd:hover { border-color: #c6cfdb; }
 .fdate .fd.on { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16, 55, 88, 0.1); }
 .add-row .kbd { margin-left: 4px; }
+.fchip .fl { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; color: var(--ink-3); margin-right: 2px; }

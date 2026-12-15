@@ -384,58 +384,52 @@ function noPeriodo(t: { title: string; start_date: string | null; end_date: stri
 
 function FilterDate({ value, onChange }: { value: Faixa; onChange: (v: Faixa) => void }) {
   const pop = usePop();
-  const [campo, setCampo] = useState<"from" | "to" | null>(null);
   const on = !!(value.from || value.to);
   const hoje = todayT();
   const dow = new Date(hoje).getUTCDay();
   const seg = hoje - ((dow + 6) % 7) * DAY;
   const mes = new Date(hoje);
-  const ini = Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth(), 1);
-  const fim = Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, 0);
+  const y = mes.getUTCFullYear(), m = mes.getUTCMonth();
   const presets: [string, Faixa][] = [
     ["Hoje", { from: toISO(hoje), to: toISO(hoje) }],
     ["Esta semana", { from: toISO(seg), to: toISO(seg + 6 * DAY) }],
     ["Próximos 7 dias", { from: toISO(hoje), to: toISO(hoje + 7 * DAY) }],
-    ["Este mês", { from: toISO(ini), to: toISO(fim) }],
-    ["Mês que vem", { from: toISO(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, 1)), to: toISO(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 2, 0)) }],
+    ["Este mês", { from: toISO(Date.UTC(y, m, 1)), to: toISO(Date.UTC(y, m + 1, 0)) }],
+    ["Mês que vem", { from: toISO(Date.UTC(y, m + 1, 1)), to: toISO(Date.UTC(y, m + 2, 0)) }],
   ];
-  const label = !on ? "Data" : value.from && value.to ? (value.from === value.to ? fmtShort(value.from) : `${fmtShort(value.from)} – ${fmtShort(value.to)}`) : value.from ? `a partir de ${fmtShort(value.from)}` : `até ${fmtShort(value.to)}`;
+  const atual = presets.find(([, r]) => r.from === value.from && r.to === value.to)?.[0];
   return (
     <>
-      <button className={`fchip${on ? " on" : ""}`} onClick={pop.open}>
-        <CalendarDays size={13} /> {label} <ChevronDown size={13} />
+      <button className={`fchip${atual ? " on" : ""}`} onClick={pop.open}>
+        <CalendarDays size={13} /> {atual ?? "Período"} <ChevronDown size={13} />
       </button>
       {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={() => { pop.close(); setCampo(null); }} width={260}>
-          <div className="pop-label">Período</div>
+        <Popover anchor={pop.anchor} onClose={pop.close} width={210}>
           {presets.map(([l, r]) => (
             <button key={l} className="opt" onClick={() => { onChange(r); pop.close(); }}>
-              {l}{value.from === r.from && value.to === r.to && <Check className="ck" />}
+              {l}{atual === l && <Check className="ck" />}
             </button>
           ))}
-          <hr />
-          <div className="pop-label">Personalizado</div>
-          <div className="fdate">
-            {(["from", "to"] as const).map((k) => (
-              <button key={k} className={`fd${campo === k ? " on" : ""}`} onClick={() => setCampo(campo === k ? null : k)}>
-                <small>{k === "from" ? "De" : "Até"}</small>
-                <span className={value[k] ? "" : "ph"}>{value[k] ? fmtShort(value[k]) : "Escolher"}</span>
-              </button>
-            ))}
-          </div>
-          {campo && (
-            <DateMenu
-              key={campo}
-              value={value[campo]}
-              onPick={(d) => {
-                const nv = { ...value, [campo]: d };
-                if (nv.from && nv.to && nv.from > nv.to) { if (campo === "from") nv.to = d; else nv.from = d; }
-                onChange(nv);
-                setCampo(campo === "from" && d && !nv.to ? "to" : null);
-              }}
-            />
-          )}
-          {on && <button className="opt" onClick={() => { onChange({ from: null, to: null }); pop.close(); }}><X size={13} /> Limpar período</button>}
+          {on && <><hr /><button className="opt" onClick={() => { onChange({ from: null, to: null }); pop.close(); }}><X size={13} /> Limpar período</button></>}
+        </Popover>
+      )}
+      <FilterDay label="De" value={value.from} onPick={(d) => onChange({ from: d, to: d && value.to && d > value.to ? d : value.to })} />
+      <FilterDay label="Até" value={value.to} onPick={(d) => onChange({ from: d && value.from && d < value.from ? d : value.from, to: d })} />
+    </>
+  );
+}
+
+/** Mesmo seletor de data das células da tabela: abre o calendário ao clicar. */
+function FilterDay({ label, value, onPick }: { label: string; value: string | null; onPick: (d: string | null) => void }) {
+  const pop = usePop();
+  return (
+    <>
+      <button className={`fchip${value ? " on" : ""}`} onClick={pop.open}>
+        <span className="fl">{label}</span> {value ? fmtShort(value) : <span className="muted">Vazio</span>}
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={272}>
+          <DateMenu value={value} onPick={(d) => { onPick(d); pop.close(); }} />
         </Popover>
       )}
     </>
