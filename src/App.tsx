@@ -5,6 +5,7 @@ import { BarChart3, CalendarDays, Check, ChevronDown, Columns3, GanttChartSquare
 import { DEMO, ALLOWED_DOMAIN, isAllowedEmail, supabase } from "./lib/supabase";
 import { WorkspaceProvider, useWorkspace } from "./lib/store";
 import { DAY, fmtShort, toISO, todayT, toT } from "./lib/dates";
+import { HorasPrompt } from "./components/HorasPrompt";
 import { AREAS, areasOf, type Area, type Profile } from "./lib/types";
 import { demoData } from "./lib/demo";
 import { MARCA_EXEMPLO } from "./lib/exemplos";
@@ -119,6 +120,7 @@ function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => vo
   return (
     <WorkspaceProvider area={area as Area} me={me} toast={toast}>
       <Shell view={view as ViewKey} toast={toast} />
+      <HorasPrompt />
     </WorkspaceProvider>
   );
 }

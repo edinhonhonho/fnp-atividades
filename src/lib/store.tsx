@@ -32,6 +32,9 @@ interface Workspace {
   deleteProject: (id: string) => Promise<void>;
   updateProject: (id: string, patch: Partial<Project>) => Promise<void>;
   updateProfile: (id: string, patch: Partial<Profile>) => Promise<void>;
+  /** atividade recém-concluída sem horas: a interface pergunta o tempo gasto */
+  horasPendente: { id: string; title: string } | null;
+  dispensarHoras: () => void;
   toast: (msg: string) => void;
 }
 
@@ -56,6 +59,8 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
   tasksRef.current = tasks;
   const [projects, setProjects] = useState<Project[]>([]);
   const [allProjects, setAllProjects] = useState<Project[]>([]);
+  const [horasPendente, setHorasPendente] = useState<{ id: string; title: string } | null>(null);
+  const dispensarHoras = useCallback(() => setHorasPendente(null), []);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -204,6 +209,10 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
         patch = { ...patch };
         if ((patch.status === "doing" || patch.status === "done") && !atual.start_date && patch.start_date === undefined) patch.start_date = hoje;
         if (patch.status === "done" && !atual.end_date && patch.end_date === undefined) patch.end_date = hoje;
+        // concluída sem horas informadas: avisa e oferece registrar o tempo gasto (mães contam pelas filhas)
+        if (patch.status === "done" && !(+atual.hours_spent > 0) && patch.hours_spent === undefined && !tasksRef.current.some((x) => x.parent_id === id)) {
+          setHorasPendente({ id, title: atual.title });
+        }
       }
       let prev: Task | undefined;
       setTasks((l) =>
@@ -424,9 +433,11 @@ export function WorkspaceProvider({ area, me, toast, children }: { area: Area; m
       updateProject,
       deleteProject,
       updateProfile,
+      horasPendente,
+      dispensarHoras,
       toast,
     }),
-    [area, me, seeAll, loading, error, tasks, projects, allProjects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, deleteProject, updateProfile, toast],
+    [area, me, seeAll, loading, error, tasks, projects, allProjects, profiles, createTask, updateTask, deleteTask, seedExamples, clearExamples, createProject, updateProject, deleteProject, updateProfile, horasPendente, dispensarHoras, toast],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
