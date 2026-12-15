@@ -130,7 +130,7 @@ function Workspace({ me, toast }: { me: Profile | null; toast: (m: string) => vo
 // ============================================================ layout
 function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
   const ws = useWorkspace();
-  const { area, me, tasks, profileById, loading, error, createTask, seeAll } = ws;
+  const { area, me, tasks, profileById, loading, error, createTask, deleteTask, seeAll } = ws;
   const [quick, setQuick] = useState(false);
   const nav = useNavigate();
   const finP = new URLSearchParams(useLocation().search).get("p");
@@ -184,8 +184,20 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
 
   const newTask = async () => {
     const t = await createTask({ project_id: project, assignee_id: person ?? me?.id ?? null });
-    if (t) setOpen(t.id);
+    if (t) { recemCriadas.current.add(t.id); setOpen(t.id); }
   };
+  // atividade criada com N e fechada sem título nem conteúdo: não fica salva
+  const recemCriadas = useRef<Set<string>>(new Set());
+  const tarefasRef = useRef(tasks); tarefasRef.current = tasks;
+  const abertaAntes = useRef<string | null>(null);
+  useEffect(() => {
+    const antes = abertaAntes.current;
+    abertaAntes.current = open;
+    if (!antes || antes === open || !recemCriadas.current.has(antes)) return;
+    recemCriadas.current.delete(antes);
+    const t = tarefasRef.current.find((x) => x.id === antes);
+    if (t && !t.title.trim() && !t.description.trim() && !t.notes.trim() && !(t.hours_spent > 0) && !tarefasRef.current.some((x) => x.parent_id === t.id)) void deleteTask(t.id);
+  }, [open, deleteTask]);
   const newTaskRef = useRef(newTask); newTaskRef.current = newTask;
   const closePeek = useCallback(() => setOpen(null), []);
   const signOut = () => supabase?.auth.signOut();
@@ -222,7 +234,7 @@ function Shell({ view, toast }: { view: ViewKey; toast: (m: string) => void }) {
                 return (
                   <div key={p.id} className="nav-grp">
                     <div className="nav-row">
-                      <NavLink to={`/${area}/financas-projetos?p=${p.id}`} className={`nav${ativoP && !(lista.length && finE) ? " on" : ""}${ativoP && lista.length && finE ? " cur" : ""}`}>
+                      <NavLink to={`/${area}/financas-projetos?p=${p.id}`} className={`nav${ativoP && !lista.length ? " on" : ""}${ativoP && lista.length ? " cur" : ""}`}>
                         <i className="nav-dot" style={{ background: p.color }} />
                         {p.name}
                       </NavLink>

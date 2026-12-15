@@ -18,7 +18,7 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
   const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".pop") && onClose();
+    const k = (e: KeyboardEvent) => { if (e.key !== "Escape" || document.querySelector(".pop")) return; (document.activeElement as HTMLElement | null)?.blur?.(); onClose(); };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [onClose]);
