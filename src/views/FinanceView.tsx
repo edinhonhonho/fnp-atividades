@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, Calendar, Check, ChevronDown, ChevronRight, CircleDot, Download, FileText, Flag, Layers, Plus, Tag, Trash2, Type, Users } from "lucide-react";
 import { ColResize, useColWidths, type ColWidths } from "../components/colresize";
 import { Avatar, DateMenu, Popover, displayName, usePop, whoColWidth } from "../components/ui";
@@ -82,16 +82,31 @@ function Strip({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) 
   const base = Math.max(budget, soma(s), 1);
   const pct = budget ? Math.round((soma(s) / budget) * 100) : 0;
   const itens = linhasResumo(budget, s).filter((i) => i.v > 0);
-  // posição de cada rótulo: começa onde o trecho começa, mas nunca colado no anterior
-  const MIN = 15.5, MAX = 100 - MIN;
-  let acc = 0, ant = -MIN;
-  const pos = itens.map((i) => {
-    const ini = (acc / base) * 100;
-    acc += Math.max(i.v, 0);
-    const x = Math.min(Math.max(ini, ant + MIN), MAX);
-    ant = x;
-    return { x, ini };
-  });
+  // Cada rótulo nasce no início do seu trecho; só se desloca para o lado se passar da borda direita ou encostar no vizinho.
+  const legRef = useRef<HTMLDivElement>(null);
+  const [px, setPx] = useState<number[] | null>(null);
+  const chave = itens.map((i) => `${i.label}:${i.v}`).join("|") + `|${base}`;
+  useLayoutEffect(() => {
+    const el = legRef.current;
+    if (!el) return;
+    const calc = () => {
+      const W = el.clientWidth;
+      const ws = Array.from(el.querySelectorAll<HTMLElement>(".sl")).map((n) => n.offsetWidth);
+      let acc = 0;
+      const x = itens.map((i) => { const v = (acc / base) * W; acc += Math.max(i.v, 0); return v; });
+      const GAP = 14;
+      for (let k = 1; k < x.length; k++) x[k] = Math.max(x[k]!, x[k - 1]! + ws[k - 1]! + GAP); // não sobrepor o anterior
+      for (let k = x.length - 1; k >= 0; k--) {
+        const lim = k === x.length - 1 ? W : x[k + 1]! - GAP;
+        x[k] = Math.max(0, Math.min(x[k]!, lim - ws[k]!)); // não passar da borda nem do próximo
+      }
+      setPx(x);
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [chave]); // eslint-disable-line react-hooks/exhaustive-deps
   const TXT: Record<string, string> = { "#d5dbe3": "#7b8794" };
   const cor = (c: string) => TXT[c] ?? `color-mix(in srgb, ${c} 82%, #000)`;
   return (
@@ -103,9 +118,9 @@ function Strip({ budget, s, hint }: { budget: number; s: Soma; hint?: string }) 
       <div className="strip-bar">
         {itens.map((i) => <u key={i.label} title={`${i.label}: ${brl(i.v)}`} style={{ width: `${(Math.max(i.v, 0) / base) * 100}%`, background: i.c }} />)}
       </div>
-      <div className="strip-leg">
+      <div className="strip-leg" ref={legRef}>
         {itens.map((i, k) => (
-          <div key={i.label} className="sl" style={{ left: `${pos[k]!.x}%`, ["--c" as string]: i.c, color: cor(i.c) }}>
+          <div key={i.label} className="sl" style={{ left: px ? px[k] : `${(itens.slice(0, k).reduce((t, y) => t + Math.max(y.v, 0), 0) / base) * 100}%`, visibility: px ? "visible" : "hidden", ["--c" as string]: i.c, color: cor(i.c) }}>
             <span>{i.label}</span>
             <b>{brl(i.v)}</b>
             <em>{budget ? `${Math.round((i.v / budget) * 100)}%` : "—"}</em>
@@ -284,7 +299,6 @@ function LTh({ label, k, icon, st, cw, right, iconOnly }: { label: string; k: LK
 
 export function FinanceView({ onManageProjects, toast }: { onManageProjects: () => void; toast: (m: string) => void }) {
   const { projects, area, profileById } = useWorkspace();
-  const nav = useNavigate();
   const [qs] = useSearchParams();
   const ativos = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const F = useFinance(ativos, toast);
@@ -380,7 +394,6 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
 
 
   const hintCat = `${linhas.length} ${linhas.length === 1 ? "categoria" : "categorias"}`;
-  const irProjeto = (id: string) => nav(`/${area}/financas-projetos?p=${id}`);
 
   const lancBar = (
         <div className="lan-bar">
@@ -541,13 +554,8 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   );
   return (
     <div className="fin">
-      <div className="ftabs" role="tablist">
-        {ativos.map((p) => (
-          <button key={p.id} role="tab" aria-selected={projeto.id === p.id} className={`ftab${projeto.id === p.id ? " on" : ""}`} style={{ ["--tc" as string]: p.color }} onClick={() => { irProjeto(p.id); setFiltroCat(""); setFiltroStatus("todos"); }}>
-            <i style={{ background: p.color }} />{p.name}
-          </button>
-        ))}
-        <button className="ftab-add" onClick={onManageProjects} title="Criar ou editar projetos"><Plus size={13} /> Projeto</button>
+      <div className="ftabs">
+        <h2 className="fproj"><i style={{ background: projeto.color }} />{projeto.name}</h2>
         <span className="grow" />
         <button className="more export" onClick={expPop.open}><Download size={13} /> Exportar</button>
         {expPop.anchor && (
