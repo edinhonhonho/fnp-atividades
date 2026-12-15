@@ -41,19 +41,23 @@ export function TaskPeek({ id, onClose, onOpen }: { id: string; onClose: () => v
       <div className="peek-scrim" onClick={onClose} />
       <aside className="peek" aria-label="Detalhes da atividade">
         <div className="peek-top">
-          <button className="tool" onClick={onClose} title="Fechar (Esc)"><ChevronsRight size={17} /></button>
+          <button className="pk-close" onClick={onClose} title="Fechar (Esc)"><ChevronsRight size={16} />Fechar<kbd className="kbd">Esc</kbd></button>
           <span className="grow" />
-          <button className="tool" onClick={() => setConfirm(true)}><Trash2 size={15} /> Excluir</button>
+          <div className="pk-delwrap">
+            <button className="pk-del" onClick={() => setConfirm((v) => !v)} title="Excluir atividade"><Trash2 size={15} />Excluir</button>
+            {confirm && (
+              <div className="pk-confirm" role="alertdialog">
+                <b>Excluir esta atividade?</b>
+                <span>Ela some para toda a equipe e não dá para desfazer.</span>
+                <div>
+                  <button className="pk-cancel" onClick={() => setConfirm(false)}>Cancelar</button>
+                  <button className="pk-yes" onClick={() => { void deleteTask(t.id); onClose(); }}><Trash2 size={14} />Excluir</button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
         <div className="peek-body">
-          {confirm && (
-            <div className="confirm">
-              Excluir esta atividade para toda a equipe?
-              <span className="grow" />
-              <button className="tool" onClick={() => setConfirm(false)}>Cancelar</button>
-              <button className="danger" onClick={() => { void deleteTask(t.id); onClose(); }}>Excluir</button>
-            </div>
-          )}
           {pai && (
             <button className="crumb-up" onClick={() => onOpen(pai.id)}><CornerLeftUp size={13} /> {pai.title || "Sem título"}</button>
           )}
