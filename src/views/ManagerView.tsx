@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import type { Task } from "../lib/types";
 import { DAY, businessDays, fmtFull, fmtHours, toISO, toT, todayT } from "../lib/dates";
-import { Avatar, displayName } from "../components/ui";
+import { displayName } from "../components/ui";
 import "./manager.css";
 
 type Period = "mes" | "trimestre" | "ano" | "custom";
@@ -148,7 +148,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
 
       <section className="mgr-card">
         <h3>Como cada pessoa divide o tempo entre os projetos</h3>
-        <p className="muted">A barra mostra o que as horas registradas no período indicam. A linha ao lado é o plano: 100% da dedicação, dividida pela alocação definida em Configurações → Membros.</p>
+        <p className="muted">A barra mostra o que as horas registradas no período indicam. A linha ao lado é o planejado: 100% da dedicação, dividida pela alocação definida em Configurações → Membros.</p>
         <div ref={box} className="chart-box" onMouseLeave={() => setTip(null)}>
           <svg width={w} height={H} fontFamily="Inter, system-ui, sans-serif" role="img" aria-label="Barras empilhadas de dedicação por pessoa">
             {[0, 25, 50, 75, 100].map((v) => {
@@ -208,7 +208,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                   )}
                   <text x={cx} y={padT + plotH + 22} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{first}</text>
                   {rest.length > 0 && <text x={cx} y={padT + plotH + 38} textAnchor="middle" fontSize={11.5} fill="#8a94a1">{rest.join(" ")}</text>}
-                  {!st.psegs.length && <text x={cx} y={padT + plotH + (rest.length ? 54 : 38)} textAnchor="middle" fontSize={11} fill="#b0b7c1">sem plano</text>}
+                  {!st.psegs.length && <text x={cx} y={padT + plotH + (rest.length ? 54 : 38)} textAnchor="middle" fontSize={11} fill="#b0b7c1">sem planejado</text>}
                 </g>
               );
             })}
@@ -216,41 +216,9 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
           </svg>
         </div>
         <div className="legend">
-          {data.projIds.map((id) => (
-            <span key={id}><i style={{ background: projectById.get(id)?.color ?? "#9aa3ae" }} />{projectById.get(id)?.name ?? "Sem projeto"}</span>
-          ))}
-          <span className="muted">Barra = realizado · linha ao lado = plano (100%)</span>
+          <span><i style={{ background: "#5b6675", width: 14, height: 10, borderRadius: 2 }} />Realizado</span>
+          <span><i style={{ background: "#5b6675", opacity: 0.45, width: 5, height: 14, borderRadius: 3 }} />Planejado</span>
         </div>
-      </section>
-
-      <section className="mgr-card">
-        <h3>Horas por pessoa e projeto</h3>
-        <div className="tbl-scroll">
-          <table className="mt">
-            <thead>
-              <tr>
-                <th>Pessoa</th>
-                {data.projIds.map((id) => <th key={id} className="r"><span className="hd"><i style={{ background: projectById.get(id)?.color ?? "#9aa3ae" }} />{projectById.get(id)?.name ?? "Sem projeto"}</span></th>)}
-                <th className="r">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.stacks.map((st) => (
-                <tr key={st.p}>
-                  <td><span className="person"><Avatar p={profileById.get(st.p)} />{displayName(profileById.get(st.p))}</span></td>
-                  {data.projIds.map((id) => {
-                    const h = st.m.get(id) ?? 0;
-                    return <td key={id} className="r">{h ? <>{fmtHours(h)} <span className="muted">{st.base ? pct(h / st.base) : ""}</span></> : <span className="muted">–</span>}{st.pm.get(id) ? <small className="plan">plan. {pct(st.pm.get(id)! / st.ptot)}</small> : null}</td>;
-                  })}
-                  <td className="r"><b>{fmtHours(st.h)}</b></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="muted note">
-          As horas de cada atividade são distribuídas pelos dias úteis entre início e fim, e só a parte que cai no período entra na conta. Atividades sem datas contam na data de criação.
-        </p>
       </section>
 
       {tip && (
