@@ -207,7 +207,7 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                     </g>
                   )}
                   <text x={cx} y={padT + plotH + 22} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{first}</text>
-                  {rest.length > 0 && <text x={cx} y={padT + plotH + 38} textAnchor="middle" fontSize={11.5} fill="#8a94a1">{rest.join(" ")}</text>}
+                  {rest.length > 0 && <text x={cx} y={padT + plotH + 38} textAnchor="middle" fontSize={11} fontWeight={600} letterSpacing={0.6} fill="#8a94a1">{rest.join(" ").toLocaleUpperCase("pt-BR")}</text>}
                   {!st.psegs.length && <text x={cx} y={padT + plotH + (rest.length ? 54 : 38)} textAnchor="middle" fontSize={11} fill="#b0b7c1">sem planejado</text>}
                 </g>
               );
