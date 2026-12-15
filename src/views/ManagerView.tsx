@@ -200,13 +200,12 @@ export function ManagerView({ tasks }: { tasks: Task[] }) {
                       {faixas.slice(1).map((f) => <line key={`g${f.id}`} x1={x} x2={lx} y1={f.y0} y2={f.y0} stroke="#1f2933" strokeOpacity={0.5} strokeWidth={1} strokeDasharray="2 3" />)}
                       {faixas.map((f) => (
                         <g key={f.id} onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, html: [`Planejado · ${f.name}`, `${displayName(p)} · ${f.raw}% da dedicação${st.ptot !== 100 ? ` (${pct(f.pct)} do total planejado)` : ""}`] })}>
-                          <line x1={lx} x2={lx} y1={f.y0 - 1} y2={f.y1 + 1} stroke={f.color} strokeWidth={5} strokeLinecap="butt" />
+                          <line x1={lx} x2={lx} y1={f.y0 - 1} y2={f.y1 + 1} stroke={f.color} strokeOpacity={0.5} strokeWidth={5} strokeLinecap="butt" />
                           <rect x={lx - 5} y={f.y1} width={lw + 10} height={Math.max(f.y0 - f.y1, 1)} fill="transparent" />
                           {f.y0 - f.y1 >= 13 && <text x={lx + 9} y={(f.y0 + f.y1) / 2 + 4} fontSize={11} fontWeight={600} fill="#1f2933">{folga ? `${f.raw}% ${f.name.length > 11 ? f.name.slice(0, 10) + "…" : f.name}` : `${f.raw}%`}</text>}
                         </g>
                       ))}
                       {[0, ...faixas.map((f) => f.y1)].map((y, k) => <line key={`t${k}`} x1={lx - 6} x2={lx + 6} y1={y} y2={y} stroke="#1f2933" strokeWidth={2} />)}
-                      <text x={lx} y={padT - 8} textAnchor="middle" fontSize={10} fill="#8a94a1">plano</text>
                     </g>
                   )}
                   <text x={cx} y={padT + plotH + 22} textAnchor="middle" fontFamily="Nunito, Inter, system-ui, sans-serif" fontWeight={800} fontSize={14} fill="#1f2933">{first}</text>
