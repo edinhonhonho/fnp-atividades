@@ -39,3 +39,35 @@
 .wk-line { flex: 1; border-top: 2px dashed var(--c); min-width: 6px; opacity: 0.8; }
 .wk-flag { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 1.5px solid var(--c); border-radius: 6px; background: #fff; font-size: 11.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .wk-flag svg { color: var(--c); }
+
+/* horas por dia */
+.wk-days { display: grid; grid-template-columns: 38px repeat(5, minmax(0, 1fr)); }
+.wk-axis { position: relative; margin-top: 66px; }
+.wk-axis span { position: absolute; right: 5px; transform: translateY(-50%); font-size: 10.5px; color: var(--ink-3); }
+.wk-axis span:first-child { transform: translateY(0); }
+.wk-day { border-left: 1px solid var(--line-2); min-width: 0; display: flex; flex-direction: column; }
+.wk-day.today { background: rgba(211, 63, 44, 0.04); }
+.wk-day .wk-dh { height: 66px; box-sizing: border-box; position: relative; align-items: stretch; padding: 8px 8px 0; }
+.wk-day .wk-dh span { display: flex; justify-content: space-between; }
+.wk-day .wk-dh em { font-style: normal; font-weight: 600; color: var(--ink-2); }
+.wk-day .wk-dh b { align-self: flex-start; }
+.wk-day.today .wk-dh b { align-self: flex-start; }
+.wk-load { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 4px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
+.wk-load u { display: block; height: 100%; border-radius: 2px; }
+.wk-stack { position: relative; padding: 0 4px 8px; background-image: repeating-linear-gradient(180deg, transparent 0, transparent 59px, var(--line-2) 59px, var(--line-2) 60px); }
+.wk-cap { position: absolute; left: 0; right: 0; border-top: 1.5px dashed rgba(211, 63, 44, 0.5); z-index: 0; pointer-events: none; }
+.wk-b { cursor: grab; touch-action: none; user-select: none; position: relative; z-index: 1; }
+.wk-b.dragging { cursor: grabbing; opacity: 0.85; z-index: 5; }
+.wk-b.done { opacity: 0.5; }
+.wk-bi { margin: 1px 0; height: calc(100% - 2px); box-sizing: border-box; background: var(--c); color: #fff; border-radius: 6px; padding: 4px 8px; display: flex; align-items: flex-start; gap: 6px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+.wk-b:hover .wk-bi { filter: brightness(1.06); }
+.wk-b.cont .wk-bi { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -4px; padding-left: 12px; }
+.wk-b.more .wk-bi { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -4px; }
+.wk-bi.sem { background: #fff; color: var(--ink); border: 1.5px dashed var(--c); box-shadow: none; align-items: center; }
+.wk-bi.sem .wk-ev-d { color: var(--ink-3); opacity: 1; }
+.wk-bi.prazo { background: #fff; color: var(--ink); border: 1.5px solid var(--c); box-shadow: none; align-items: center; }
+.wk-bi.prazo svg { color: var(--c); flex: none; }
+.wk-bi.prazo .wk-ev-d { color: var(--ink-3); opacity: 1; }
+.wk-over { margin-top: 2px; background: #fcebeb; color: #a32d2d; border-radius: 6px; font-size: 11.5px; font-weight: 600; padding: 3px 8px; }
+.wk-note { font-size: 12px; color: var(--ink-3); margin-right: 8px; }
+.wk-empty-abs { grid-column: 1 / -1; }
