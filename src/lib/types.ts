@@ -77,6 +77,23 @@ export interface BudgetLine {
   exercise_id?: string | null;
 }
 
+/** Registro de uma mudança no orçamento de uma categoria (aumento, redução ou transferência). */
+export interface BudgetChange {
+  id: string;
+  project_id: string;
+  line_id: string | null;
+  line_name: string;
+  kind: "ajuste" | "transferencia";
+  delta: number;
+  balance_after: number;
+  reason: string;
+  date: string;
+  transfer_id?: string | null;
+  other_line_name?: string | null;
+  created_by?: string | null;
+  created_at: string;
+}
+
 export interface Exercise {
   id: string;
   project_id: string;

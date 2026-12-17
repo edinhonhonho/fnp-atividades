@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEMO, supabase } from "./supabase";
 import { DAY, toISO, todayT } from "./dates";
-import type { BudgetLine, Expense, ExpenseStatus, Project, Urgency } from "./types";
+import type { BudgetChange, BudgetLine, Expense, ExpenseStatus, Project, Urgency } from "./types";
 import { MARCA_EXEMPLO } from "./exemplos";
 
 export const STATUS_FIN: { key: ExpenseStatus; label: string; color: string }[] = [
@@ -67,11 +67,12 @@ const semVazios = (e: Expense) => {
 export function useFinance(projects: Project[], fail: (msg: string) => void) {
   const [lines, setLines] = useState<BudgetLine[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [changes, setChanges] = useState<BudgetChange[]>([]);
   const [loading, setLoading] = useState(true);
   const key = projects.map((p) => p.id).join(",");
 
   useEffect(() => {
-    if (!projects.length) { setLines([]); setExpenses([]); setLoading(false); return; }
+    if (!projects.length) { setLines([]); setExpenses([]); setChanges([]); setLoading(false); return; }
     if (DEMO) { const d = demoFinance(projects); setLines(d.lines); setExpenses(d.expenses); setLoading(false); return; }
     let vivo = true;
     setLoading(true);
@@ -79,11 +80,13 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     void Promise.all([
       supabase!.from("budget_lines").select("*").in("project_id", ids).order("position"),
       supabase!.from("expenses").select("*").in("project_id", ids).order("created_at", { ascending: true }),
-    ]).then(([l, e]) => {
+      supabase!.from("budget_changes").select("*").in("project_id", ids).order("date", { ascending: false }).order("created_at", { ascending: false }),
+    ]).then(([l, e, c]) => {
       if (!vivo) return;
       if (l.error || e.error) fail("Não foi possível carregar as finanças. Rode a migração 0008_financas.sql no Supabase.");
       setLines(((l.data ?? []) as BudgetLine[]).map((x) => ({ ...x, amount: +x.amount })));
       setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, status: (x.status === "realizado" ? "realizado" : "planejado") as Expense["status"], assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null, remarks: x.remarks ?? "" })));
+      setChanges(c.error ? [] : ((c.data ?? []) as BudgetChange[]).map((x) => ({ ...x, delta: +x.delta, balance_after: +x.balance_after })));
       setLoading(false);
     });
     return () => { vivo = false; };
@@ -113,6 +116,37 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     const { error } = await supabase!.from("budget_lines").delete().eq("id", id);
     if (error) fail("Não foi possível excluir a categoria.");
   }, [expenses, fail]);
+
+  /** Muda o orçado de uma categoria e registra o porquê. Sem a migração 0018, a mudança vale mas não fica no histórico. */
+  const ajustarOrcamento = useCallback(async (line: BudgetLine, delta: number, reason: string, date: string) => {
+    const novo = Math.round((line.amount + delta) * 100) / 100;
+    const reg: BudgetChange = { id: crypto.randomUUID(), project_id: line.project_id, line_id: line.id, line_name: line.category, kind: "ajuste", delta, balance_after: novo, reason, date, created_at: new Date().toISOString() };
+    setLines((l) => l.map((x) => (x.id === line.id ? { ...x, amount: novo } : x)));
+    setChanges((c) => [reg, ...c]);
+    if (DEMO) return;
+    const up = await supabase!.from("budget_lines").update({ amount: novo }).eq("id", line.id);
+    if (up.error) { setLines((l) => l.map((x) => (x.id === line.id ? line : x))); setChanges((c) => c.filter((x) => x.id !== reg.id)); fail("Não foi possível alterar o orçamento."); return; }
+    const { created_at, ...envio } = reg; void created_at;
+    const ins = await supabase!.from("budget_changes").insert(envio);
+    if (ins.error) fail("O orçamento mudou, mas o registro não foi salvo. A migração 0018 foi executada?");
+  }, [fail]);
+
+  const transferirOrcamento = useCallback(async (de: BudgetLine, para: BudgetLine, valor: number, reason: string, date: string) => {
+    const tid = crypto.randomUUID(), agora = new Date().toISOString();
+    const nDe = Math.round((de.amount - valor) * 100) / 100, nPara = Math.round((para.amount + valor) * 100) / 100;
+    const base = { project_id: de.project_id, kind: "transferencia" as const, reason, date, transfer_id: tid, created_at: agora };
+    const regs: BudgetChange[] = [
+      { ...base, id: crypto.randomUUID(), line_id: de.id, line_name: de.category, delta: -valor, balance_after: nDe, other_line_name: para.category },
+      { ...base, id: crypto.randomUUID(), line_id: para.id, line_name: para.category, delta: valor, balance_after: nPara, other_line_name: de.category },
+    ];
+    setLines((l) => l.map((x) => (x.id === de.id ? { ...x, amount: nDe } : x.id === para.id ? { ...x, amount: nPara } : x)));
+    setChanges((c) => [...regs, ...c]);
+    if (DEMO) return;
+    const [a, b] = await Promise.all([supabase!.from("budget_lines").update({ amount: nDe }).eq("id", de.id), supabase!.from("budget_lines").update({ amount: nPara }).eq("id", para.id)]);
+    if (a.error || b.error) { setLines((l) => l.map((x) => (x.id === de.id ? de : x.id === para.id ? para : x))); setChanges((c) => c.filter((x) => x.transfer_id !== tid)); fail("Não foi possível transferir o orçamento."); return; }
+    const ins = await supabase!.from("budget_changes").insert(regs.map(({ created_at, ...r }) => { void created_at; return r; }));
+    if (ins.error) fail("A transferência foi feita, mas o registro não foi salvo. A migração 0018 foi executada?");
+  }, [fail]);
 
   const addExpense = useCallback(async (e: Omit<Expense, "id" | "notes"> & { notes?: string }) => {
     const row: Expense = { notes: "", ...e, id: crypto.randomUUID() };
@@ -183,5 +217,5 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     return { byProject, byLine, byMonth };
   }, [projects, lines, expenses]);
 
-  return { lines, expenses, loading, totals, seedExamples, clearExamples, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
+  return { lines, expenses, changes, ajustarOrcamento, transferirOrcamento, loading, totals, seedExamples, clearExamples, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
 }

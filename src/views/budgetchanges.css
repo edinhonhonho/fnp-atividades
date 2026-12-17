@@ -1,0 +1,45 @@
+.bc-dlg .dlg-body { display: flex; flex-direction: column; }
+.bc-dlg.dlg { width: min(480px, 94vw); }
+.bc-dlg.dlg-wide { width: min(640px, 94vw); }
+.bc-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: var(--hover); border-radius: 10px; margin: 2px 0 6px; }
+.bc-modo button { height: 34px; border: 0; background: none; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.bc-modo button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(16, 36, 58, 0.14); }
+.bc-lb { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-3); margin: 12px 0 5px; }
+.bc-dlg .sel { width: 100%; }
+.bc-val { display: flex; gap: 8px; align-items: center; }
+.bc-sinal { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; }
+.bc-sinal button { height: 30px; padding: 0 10px; border: 0; background: none; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; }
+.bc-sinal button.on.up { background: #e3f3e8; color: #1c7a40; }
+.bc-sinal button.on.down { background: #fde8ea; color: #b3283b; }
+.bc-in { flex: 1; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 600; text-align: right; }
+.bc-in:focus, .bc-tx:focus { outline: 0; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16, 55, 88, 0.1); }
+.bc-prev { margin-top: 10px; padding: 10px 12px; background: var(--side); border-radius: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.bc-prev span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bc-prev b { min-width: 130px; font-weight: 600; }
+.bc-prev em { font-style: normal; font-weight: 700; }
+.pos { color: #1c7a40; } .neg { color: #b3283b; }
+.bc-tx { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; resize: vertical; box-sizing: border-box; }
+.bc-data { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.bc-erro { margin: 12px 0 0; color: #b3283b; font-size: 13px; }
+.bc-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn-pri { height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--navy); color: #fff; font-weight: 600; font-size: 13.5px; }
+.btn-pri:hover { filter: brightness(1.12); }
+.bc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.bc-chips button { height: 28px; padding: 0 11px; border: 1px solid var(--line); background: #fff; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.bc-chips button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.bc-chips i { width: 8px; height: 8px; border-radius: 50%; }
+.bc-vazio { color: var(--ink-3); font-size: 13.5px; line-height: 1.5; padding: 24px 4px; text-align: center; margin: 0; }
+.bc-list { list-style: none; margin: 0; padding: 0; }
+.bc-list li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+.bc-list li:first-child { border-top: 0; }
+.bc-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 1px; }
+.bc-ic.up { background: #e3f3e8; color: #1c7a40; } .bc-ic.down { background: #fde8ea; color: #b3283b; }
+.bc-main { flex: 1; min-width: 0; }
+.bc-l1 { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.bc-l1 span { font-weight: 700; }
+.bc-l2 { font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }
+.bc-why { margin: 6px 0 6px; font-size: 13.5px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; }
+.bc-l3 { display: flex; gap: 12px; font-size: 12px; color: var(--ink-3); align-items: center; }
+.bc-by { display: inline-flex; align-items: center; gap: 5px; }
+.cat-hist { width: 22px; height: 22px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: 5px; color: var(--ink-3); padding: 0; margin-left: 2px; }
+.cat-hist:hover { background: var(--hover); color: var(--navy); }
