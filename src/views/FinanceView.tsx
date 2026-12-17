@@ -9,7 +9,7 @@ import { STATUS_FIN, URGENCIAS, aPagar, brl, parseMoney, somaVazia, useFinance, 
 import { fmtShort, toISO, todayT } from "../lib/dates";
 import { MARCA_EXEMPLO } from "../lib/exemplos";
 import { JANELA_PRAZO, csvCategorias, csvLancamentos, diasAte, pdfRelatorio, prazoCritico, textoPrazo } from "../lib/financeExport";
-import { AjusteDialog, HistoricoDialog, type Pedido } from "./BudgetChanges";
+import { OrcamentoDialog, type Pedido } from "./BudgetChanges";
 import type { BudgetLine, Expense, ExpenseStatus, Urgency } from "../lib/types";
 import "./finance.css";
 
@@ -304,8 +304,9 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const [qs, setQs] = useSearchParams();
   const EX = useExercicios();
   const [renomeando, setRenomeando] = useState<string | null>(null);
-  const [ajuste, setAjuste] = useState<Pedido | null>(null);
-  const [hist, setHist] = useState<{ filtro: string | null } | null>(null);
+  const [orc, setOrc] = useState<{ aba: "alterar" | "historico"; pedido: Pedido; filtro: string | null } | null>(null);
+  const abrirAjuste = (pedido: Pedido) => setOrc({ aba: "alterar", pedido, filtro: null });
+  const abrirHist = (filtro: string | null) => setOrc({ aba: "historico", pedido: { modo: "ajuste" }, filtro });
   const [arrasto, setArrasto] = useState<{ id: string; sobre: string | null } | null>(null);
   const ativos = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const F = useFinance(ativos, toast);
@@ -539,8 +540,8 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const catTabela = (
     <section className="fsec panel">
       <header className="row"><div><h3>Orçamento por categoria</h3></div><div className="fsec-tools">
-          <button className="tool" onClick={() => setHist({ filtro: null })} title="Ver todas as mudanças de orçamento"><History size={14} />Histórico</button>
-          <button className="tool" disabled={!linhas.length} onClick={() => setAjuste({ modo: "ajuste" })} title="Aumentar, reduzir ou transferir orçamento"><ArrowLeftRight size={14} />Alterar orçamento</button>
+          <button className="tool" onClick={() => abrirHist(null)} title="Ver todas as mudanças de orçamento"><History size={14} />Histórico</button>
+          <button className="tool" disabled={!linhas.length} onClick={() => abrirAjuste({ modo: "ajuste" })} title="Aumentar, reduzir ou transferir orçamento"><ArrowLeftRight size={14} />Alterar orçamento</button>
           <CatSort st={sC} />
         </div></header>
       <div className="ftbl-wrap">
@@ -562,11 +563,11 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
               const { k, sd, pct, usado } = catHead(l);
               return (
                 <tr key={l.id} className={`${filtroCat === l.id ? "pick" : ""}${usado > l.amount ? " over" : ""}`}>
-                  <td><div className="nm"><i style={{ background: corCat(l.id) }} />{nomeInput(l)}{F.changes.some((c) => c.line_id === l.id) && <button className="cat-hist" title="Ver histórico do orçamento desta categoria" onClick={() => setHist({ filtro: l.id })}><History size={13} /></button>}</div></td>
+                  <td><div className="nm"><i style={{ background: corCat(l.id) }} />{nomeInput(l)}{F.changes.some((c) => c.line_id === l.id) && <button className="cat-hist" title="Ver histórico do orçamento desta categoria" onClick={() => abrirHist(l.id)}><History size={13} /></button>}</div></td>
                   <td className="r"><Money value={l.amount} onCommit={(n) => {
                     // categoria nova, ainda sem orçamento: é o valor inicial, sem registro
                     if (l.amount === 0 && !F.changes.some((c) => c.line_id === l.id)) void F.updateLine(l.id, { amount: n });
-                    else setAjuste({ modo: "ajuste", linha: l.id, sinal: n >= l.amount ? 1 : -1, valor: Math.abs(Math.round((n - l.amount) * 100) / 100) });
+                    else abrirAjuste({ modo: "ajuste", linha: l.id, sinal: n >= l.amount ? 1 : -1, valor: Math.abs(Math.round((n - l.amount) * 100) / 100) });
                   }} /></td>
                   <td className="r pad">{brl(k.realizado)}</td>
                   <td className="r pad">{brl(aPagar(k))}</td>
@@ -666,8 +667,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       {catTabela}
       {lancSec}
       <Legend />
-      {ajuste && <AjusteDialog contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} linhas={linhas} inicial={ajuste} corCat={corCat} onClose={() => setAjuste(null)} onAjuste={F.ajustarOrcamento} onTransfer={F.transferirOrcamento} />}
-      {hist && <HistoricoDialog contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} changes={F.changes} linhas={linhas} profileById={profileById} filtro={hist.filtro} corCat={corCat} onClose={() => setHist(null)} />}
+      {orc && <OrcamentoDialog key={orc.aba + (orc.filtro ?? "")} aba={orc.aba} contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} linhas={linhas} inicial={orc.pedido} changes={F.changes} profileById={profileById} filtro={orc.filtro} corCat={corCat} onClose={() => setOrc(null)} onAjuste={F.ajustarOrcamento} onTransfer={F.transferirOrcamento} />}
     </div>
   );
 }

@@ -74,3 +74,12 @@
 .bc-by { display: inline-flex; align-items: center; gap: 5px; }
 .cat-hist { width: 22px; height: 22px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: 5px; color: var(--ink-3); padding: 0; margin-left: 2px; }
 .cat-hist:hover { background: var(--hover); color: var(--navy); }
+
+.bc-x { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; background: none; border-radius: 8px; color: var(--ink-3); padding: 0; cursor: pointer; margin: -4px -6px 0 0; }
+.bc-x:hover { background: var(--hover); color: var(--ink); }
+.bc-tabs { display: flex; gap: 4px; padding: 0 22px; border-bottom: 1px solid var(--line-2); }
+.bc-tabs button { height: 40px; padding: 0 12px; border: 0; background: none; font-size: 13.5px; font-weight: 600; color: var(--ink-3); display: inline-flex; align-items: center; gap: 7px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.bc-tabs button:hover { color: var(--ink); }
+.bc-tabs button.on { color: var(--navy); border-bottom-color: var(--navy); }
+.bc-tabs em { font-style: normal; font-size: 11.5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--hover); color: var(--ink-2); display: inline-grid; place-items: center; }
+.bc-dlg.dlg { width: min(640px, 94vw); height: min(760px, 92vh); display: flex; flex-direction: column; }

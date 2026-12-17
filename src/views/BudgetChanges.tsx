@@ -10,8 +10,8 @@ import "./budgetchanges.css";
 export interface Pedido { modo: "ajuste" | "transferencia"; linha?: string; sinal?: 1 | -1; valor?: number }
 
 /** Aumento, redução ou transferência de orçamento, sempre com motivo. */
-export function AjusteDialog({ linhas, inicial, contexto, onClose, onAjuste, onTransfer, corCat }: {
-  linhas: BudgetLine[]; inicial: Pedido; contexto?: string; onClose: () => void; corCat: (id: string) => string;
+function AjustePane({ linhas, inicial, onClose, onDone, onAjuste, onTransfer, corCat }: {
+  linhas: BudgetLine[]; inicial: Pedido; onClose: () => void; onDone: () => void; corCat: (id: string) => string;
   onAjuste: (l: BudgetLine, delta: number, reason: string, date: string) => Promise<void> | void;
   onTransfer: (de: BudgetLine, para: BudgetLine, valor: number, reason: string, date: string) => Promise<void> | void;
 }) {
@@ -39,7 +39,7 @@ export function AjusteDialog({ linhas, inicial, contexto, onClose, onAjuste, onT
     if (!motivo.trim()) return setErro("Conte o motivo da mudança.");
     if (modo === "transferencia") void onTransfer(A, B!, valor, motivo.trim(), data);
     else void onAjuste(A, delta, motivo.trim(), data);
-    onClose();
+    onDone();
   };
 
   const depoisA = A ? A.amount + (modo === "transferencia" ? -valor : delta) : 0;
@@ -47,12 +47,6 @@ export function AjusteDialog({ linhas, inicial, contexto, onClose, onAjuste, onT
 
   return (
     <>
-      <div className="dlg-scrim" onClick={onClose} />
-      <div className="dlg bc-dlg" role="dialog" aria-label="Alterar orçamento" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="bc-head">
-          <div><h2>Alterar orçamento</h2>{contexto && <p>{contexto}</p>}</div>
-          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button>
-        </div>
         <div className="bc-body">
           <div className="bc-modo">
             <button className={modo === "ajuste" ? "on" : ""} onClick={() => { setModo("ajuste"); setErro(""); }}><span className="ic"><Plus size={14} /></span>Aumento ou redução</button>
@@ -110,14 +104,13 @@ export function AjusteDialog({ linhas, inicial, contexto, onClose, onAjuste, onT
           {erro && <p className="bc-erro" role="alert">{erro}</p>}
         </div>
         <div className="bc-foot"><button className="tool" onClick={onClose}>Cancelar</button><button className="btn-pri" onClick={salvar}>Registrar mudança</button></div>
-      </div>
     </>
   );
 }
 
 /** Linha do tempo das mudanças de orçamento do exercício. */
-export function HistoricoDialog({ changes, linhas, profileById, filtro, contexto, onClose, corCat }: {
-  changes: BudgetChange[]; linhas: BudgetLine[]; profileById: Map<string, Profile>; filtro?: string | null; contexto?: string; onClose: () => void; corCat: (id: string) => string;
+function HistoricoPane({ changes, linhas, profileById, filtro, corCat }: {
+  changes: BudgetChange[]; linhas: BudgetLine[]; profileById: Map<string, Profile>; filtro?: string | null; corCat: (id: string) => string;
 }) {
   const [cat, setCat] = useState<string | null>(filtro ?? null);
   const ids = useMemo(() => new Set(linhas.map((l) => l.id)), [linhas]);
@@ -153,12 +146,6 @@ export function HistoricoDialog({ changes, linhas, profileById, filtro, contexto
 
   return (
     <>
-      <div className="dlg-scrim" onClick={onClose} />
-      <div className="dlg dlg-wide bc-dlg" role="dialog" aria-label="Histórico do orçamento" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="bc-head">
-          <div><h2>Histórico do orçamento</h2>{contexto && <p>{contexto}</p>}</div>
-          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button>
-        </div>
         <div className="bc-body">
           <div className="bc-sum">
             <div><small>Aumentos</small><b className="pos">+{brl(resumo.mais)}</b></div>
@@ -202,9 +189,37 @@ export function HistoricoDialog({ changes, linhas, profileById, filtro, contexto
             </section>
           ))}
         </div>
-      </div>
     </>
   );
 }
 
 export const IconeHistorico = History;
+
+/** Uma janela só: registrar a mudança e consultar o histórico, em abas. */
+export function OrcamentoDialog({ aba: abaIni, linhas, inicial, changes, profileById, filtro, contexto, onClose, onAjuste, onTransfer, corCat }: {
+  aba: "alterar" | "historico"; linhas: BudgetLine[]; inicial: Pedido; changes: BudgetChange[]; profileById: Map<string, Profile>; filtro?: string | null; contexto?: string;
+  onClose: () => void; corCat: (id: string) => string;
+  onAjuste: (l: BudgetLine, delta: number, reason: string, date: string) => Promise<void> | void;
+  onTransfer: (de: BudgetLine, para: BudgetLine, valor: number, reason: string, date: string) => Promise<void> | void;
+}) {
+  const [aba, setAba] = useState(abaIni);
+  const total = changes.filter((c) => c.line_id && linhas.some((l) => l.id === c.line_id)).length;
+  return (
+    <>
+      <div className="dlg-scrim" onClick={onClose} />
+      <div className="dlg bc-dlg" role="dialog" aria-label="Orçamento" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+        <div className="bc-head">
+          <div><h2>Orçamento</h2>{contexto && <p>{contexto}</p>}</div>
+          <button className="bc-x" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
+        </div>
+        <div className="bc-tabs" role="tablist">
+          <button role="tab" aria-selected={aba === "alterar"} className={aba === "alterar" ? "on" : ""} onClick={() => setAba("alterar")}><ArrowLeftRight size={14} />Alterar orçamento</button>
+          <button role="tab" aria-selected={aba === "historico"} className={aba === "historico" ? "on" : ""} onClick={() => setAba("historico")}><History size={14} />Histórico{total > 0 && <em>{total}</em>}</button>
+        </div>
+        {aba === "alterar"
+          ? <AjustePane linhas={linhas} inicial={inicial} corCat={corCat} onAjuste={onAjuste} onTransfer={onTransfer} onClose={onClose} onDone={() => setAba("historico")} />
+          : <HistoricoPane changes={changes} linhas={linhas} profileById={profileById} filtro={filtro} corCat={corCat} />}
+      </div>
+    </>
+  );
+}
