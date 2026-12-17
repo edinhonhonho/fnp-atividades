@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO, supabase } from "./supabase";
 import { DAY, toISO, todayT } from "./dates";
 import type { BudgetChange, BudgetLine, Expense, ExpenseStatus, Project, Urgency } from "./types";
@@ -68,6 +68,8 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
   const [lines, setLines] = useState<BudgetLine[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [changes, setChanges] = useState<BudgetChange[]>([]);
+  const [histErro, setHistErro] = useState<string | null>(null);
+  const locais = useRef(new Map<string, BudgetChange>());
   const [loading, setLoading] = useState(true);
   const key = projects.map((p) => p.id).join(",");
 
@@ -86,7 +88,11 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
       if (l.error || e.error) fail("Não foi possível carregar as finanças. Rode a migração 0008_financas.sql no Supabase.");
       setLines(((l.data ?? []) as BudgetLine[]).map((x) => ({ ...x, amount: +x.amount })));
       setExpenses(((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: +x.amount, status: (x.status === "realizado" ? "realizado" : "planejado") as Expense["status"], assignee_ids: x.assignee_ids ?? [], urgency: x.urgency ?? null, remarks: x.remarks ?? "" })));
-      setChanges(c.error ? [] : ((c.data ?? []) as BudgetChange[]).map((x) => ({ ...x, delta: +x.delta, balance_after: +x.balance_after })));
+      const doServidor = c.error ? [] : ((c.data ?? []) as BudgetChange[]).map((x) => ({ ...x, delta: +x.delta, balance_after: +x.balance_after }));
+      setHistErro(c.error ? c.error.message : null);
+      // o que acabou de ser registrado nesta sessão não some se a recarga não o trouxer
+      const ids = new Set(doServidor.map((x) => x.id));
+      setChanges([...[...locais.current.values()].filter((x) => !ids.has(x.id)), ...doServidor].sort((x, y) => y.date.localeCompare(x.date) || y.created_at.localeCompare(x.created_at)));
       setLoading(false);
     });
     return () => { vivo = false; };
@@ -123,12 +129,13 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     const reg: BudgetChange = { id: crypto.randomUUID(), project_id: line.project_id, line_id: line.id, line_name: line.category, kind: "ajuste", delta, balance_after: novo, reason, date, created_at: new Date().toISOString() };
     setLines((l) => l.map((x) => (x.id === line.id ? { ...x, amount: novo } : x)));
     setChanges((c) => [reg, ...c]);
+    locais.current.set(reg.id, reg);
     if (DEMO) return;
     const up = await supabase!.from("budget_lines").update({ amount: novo }).eq("id", line.id);
-    if (up.error) { setLines((l) => l.map((x) => (x.id === line.id ? line : x))); setChanges((c) => c.filter((x) => x.id !== reg.id)); fail("Não foi possível alterar o orçamento."); return; }
+    if (up.error) { setLines((l) => l.map((x) => (x.id === line.id ? line : x))); setChanges((c) => c.filter((x) => x.id !== reg.id)); locais.current.delete(reg.id); fail("Não foi possível alterar o orçamento."); return; }
     const { created_at, ...envio } = reg; void created_at;
     const ins = await supabase!.from("budget_changes").insert(envio);
-    if (ins.error) fail("O orçamento mudou, mas o registro não foi salvo. A migração 0018 foi executada?");
+    if (ins.error) { setHistErro(ins.error.message); fail("O orçamento mudou, mas o registro do histórico não foi salvo. Rode a migração 0018 no Supabase."); } else { setHistErro(null); locais.current.delete(reg.id); }
   }, [fail]);
 
   const transferirOrcamento = useCallback(async (de: BudgetLine, para: BudgetLine, valor: number, reason: string, date: string) => {
@@ -141,11 +148,12 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     ];
     setLines((l) => l.map((x) => (x.id === de.id ? { ...x, amount: nDe } : x.id === para.id ? { ...x, amount: nPara } : x)));
     setChanges((c) => [...regs, ...c]);
+    regs.forEach((r) => locais.current.set(r.id, r));
     if (DEMO) return;
     const [a, b] = await Promise.all([supabase!.from("budget_lines").update({ amount: nDe }).eq("id", de.id), supabase!.from("budget_lines").update({ amount: nPara }).eq("id", para.id)]);
-    if (a.error || b.error) { setLines((l) => l.map((x) => (x.id === de.id ? de : x.id === para.id ? para : x))); setChanges((c) => c.filter((x) => x.transfer_id !== tid)); fail("Não foi possível transferir o orçamento."); return; }
+    if (a.error || b.error) { setLines((l) => l.map((x) => (x.id === de.id ? de : x.id === para.id ? para : x))); setChanges((c) => c.filter((x) => x.transfer_id !== tid)); regs.forEach((r) => locais.current.delete(r.id)); fail("Não foi possível transferir o orçamento."); return; }
     const ins = await supabase!.from("budget_changes").insert(regs.map(({ created_at, ...r }) => { void created_at; return r; }));
-    if (ins.error) fail("A transferência foi feita, mas o registro não foi salvo. A migração 0018 foi executada?");
+    if (ins.error) { setHistErro(ins.error.message); fail("A transferência foi feita, mas o registro do histórico não foi salvo. Rode a migração 0018 no Supabase."); } else { setHistErro(null); regs.forEach((r) => locais.current.delete(r.id)); }
   }, [fail]);
 
   const addExpense = useCallback(async (e: Omit<Expense, "id" | "notes"> & { notes?: string }) => {
@@ -217,5 +225,5 @@ export function useFinance(projects: Project[], fail: (msg: string) => void) {
     return { byProject, byLine, byMonth };
   }, [projects, lines, expenses]);
 
-  return { lines, expenses, changes, ajustarOrcamento, transferirOrcamento, loading, totals, seedExamples, clearExamples, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
+  return { lines, expenses, changes, histErro, ajustarOrcamento, transferirOrcamento, loading, totals, seedExamples, clearExamples, addLine, updateLine, deleteLine, addExpense, updateExpense, deleteExpense };
 }

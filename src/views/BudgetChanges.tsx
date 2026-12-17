@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type LucideIcon, ArrowLeftRight, ArrowRight, Calendar, ChevronsRight, History, Layers, Minus, Plus, StickyNote, Wallet } from "lucide-react";
+import { type LucideIcon, ArrowLeftRight, ArrowRight, Calendar, ChevronsRight, History, Minus, Plus, StickyNote, Wallet } from "lucide-react";
 import { Select } from "../components/Select";
 import { FilterDay, Avatar, displayName } from "../components/ui";
 import { brl, parseMoney } from "../lib/finance";
@@ -11,13 +11,13 @@ export interface Pedido { modo: "ajuste" | "transferencia"; linha?: string; sina
 type Tipo = "aumento" | "reducao" | "transferencia";
 
 /** Painel lateral único de orçamento: registrar uma mudança e ver o histórico, na mesma tela. */
-export function OrcamentoPanel({ foco, linhas, inicial, changes, profileById, filtro, contexto, onClose, onAjuste, onTransfer, corCat }: {
-  foco: "novo" | "historico"; linhas: BudgetLine[]; inicial: Pedido; changes: BudgetChange[]; profileById: Map<string, Profile>; filtro?: string | null; contexto?: string;
+export function OrcamentoPanel({ foco, linhas, inicial, changes, histErro, profileById, filtro, contexto, onClose, onAjuste, onTransfer, corCat }: {
+  foco: "novo" | "historico"; linhas: BudgetLine[]; inicial: Pedido; changes: BudgetChange[]; histErro?: string | null; profileById: Map<string, Profile>; filtro?: string | null; contexto?: string;
   onClose: () => void; corCat: (id: string) => string;
   onAjuste: (l: BudgetLine, delta: number, reason: string, date: string) => Promise<void> | void;
   onTransfer: (de: BudgetLine, para: BudgetLine, valor: number, reason: string, date: string) => Promise<void> | void;
 }) {
-  const [tipo, setTipo] = useState<Tipo>(inicial.modo === "transferencia" ? "transferencia" : inicial.sinal === -1 ? "reducao" : "aumento");
+  const [tipo, setTipo] = useState<Tipo>(inicial.modo === "transferencia" && linhas.length > 1 ? "transferencia" : inicial.sinal === -1 ? "reducao" : "aumento");
   const [linha, setLinha] = useState(inicial.linha ?? linhas[0]?.id ?? "");
   const [para, setPara] = useState(linhas.find((l) => l.id !== (inicial.linha ?? linhas[0]?.id))?.id ?? "");
   const [txt, setTxt] = useState(inicial.valor ? String(inicial.valor).replace(".", ",") : "");
@@ -100,14 +100,18 @@ export function OrcamentoPanel({ foco, linhas, inicial, changes, profileById, fi
           {contexto && <p className="bc-ctx">{contexto}</p>}
 
           <div className="tlabel bc-sec">Registrar mudança</div>
+          <div className="bc-tipos" role="radiogroup" aria-label="Tipo de mudança">
+            {([
+              ["transferencia", "Transferência", "Move verba de uma categoria para outra", ArrowLeftRight, linhas.length < 2],
+              ["aumento", "Aumento", "Entrou mais verba na categoria", Plus, false],
+              ["reducao", "Redução", "A categoria ficou com menos verba", Minus, false],
+            ] as [Tipo, string, string, LucideIcon, boolean][]).map(([k, t, d, Ic, off]) => (
+              <button key={k} role="radio" aria-checked={tipo === k} disabled={off} className={`bc-tipo ${k}${tipo === k ? " on" : ""}`} onClick={() => { setTipo(k); setErro(""); }}>
+                <span className="ic"><Ic size={16} /></span><b>{t}</b><small>{d}</small>
+              </button>
+            ))}
+          </div>
           <div className="props">
-            <Row icon={Layers} label="Tipo">
-              <div className="bc-seg" role="radiogroup">
-                <button className={tipo === "aumento" ? "on up" : ""} onClick={() => { setTipo("aumento"); setErro(""); }}><Plus size={13} />Aumento</button>
-                <button className={tipo === "reducao" ? "on down" : ""} onClick={() => { setTipo("reducao"); setErro(""); }}><Minus size={13} />Redução</button>
-                <button className={tipo === "transferencia" ? "on tr" : ""} onClick={() => { setTipo("transferencia"); setErro(""); }}><ArrowLeftRight size={13} />Transferência</button>
-              </div>
-            </Row>
             <Row icon={Wallet} label={tr ? "Tirar de" : "Categoria"}>
               <Select value={linha} options={opts} onChange={(v) => { setLinha(v); if (v === para) setPara(linhas.find((l) => l.id !== v)?.id ?? ""); setErro(""); }} />
             </Row>
@@ -138,6 +142,7 @@ export function OrcamentoPanel({ foco, linhas, inicial, changes, profileById, fi
           <div className="bc-act"><button className="btn-pri" onClick={salvar}>Registrar mudança</button></div>
 
           <section ref={histRef} className="bc-hist">
+            {histErro && <p className="bc-aviso" role="alert"><b>O histórico não está sendo salvo no Supabase.</b> Rode a migração <code>0018_historico_orcamento.sql</code> no SQL Editor. Enquanto isso, as mudanças desta sessão aparecem aqui, mas somem ao recarregar.<small>{histErro}</small></p>}
             <div className="bc-hh">
               <h3><History size={16} />Histórico</h3>
               <span className="bc-tot">

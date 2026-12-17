@@ -540,7 +540,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
   const catTabela = (
     <section className="fsec panel">
       <header className="row"><div><h3>Orçamento por categoria</h3></div><div className="fsec-tools">
-          <button className="tool" disabled={!linhas.length} onClick={() => abrirAjuste({ modo: "ajuste" })} title="Registrar mudanças e ver o histórico do orçamento"><ArrowLeftRight size={14} />Orçamento</button>
+          <button className="tool" disabled={!linhas.length} onClick={() => abrirAjuste({ modo: "transferencia" })} title="Registrar mudanças e ver o histórico do orçamento"><ArrowLeftRight size={14} />Orçamento</button>
           <CatSort st={sC} />
         </div></header>
       <div className="ftbl-wrap">
@@ -666,7 +666,7 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       {catTabela}
       {lancSec}
       <Legend />
-      {orc && <OrcamentoPanel key={orc.foco + (orc.filtro ?? "")} foco={orc.foco} contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} linhas={linhas} inicial={orc.pedido} changes={F.changes} profileById={profileById} filtro={orc.filtro} corCat={corCat} onClose={() => setOrc(null)} onAjuste={F.ajustarOrcamento} onTransfer={F.transferirOrcamento} />}
+      {orc && <OrcamentoPanel key={orc.foco + (orc.filtro ?? "")} foco={orc.foco} contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} linhas={linhas} inicial={orc.pedido} changes={F.changes} histErro={F.histErro} profileById={profileById} filtro={orc.filtro} corCat={corCat} onClose={() => setOrc(null)} onAjuste={F.ajustarOrcamento} onTransfer={F.transferirOrcamento} />}
     </div>
   );
 }
