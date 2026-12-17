@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderKanban, Search, Users, X } from "lucide-react";
+import { FolderKanban, Pencil, Search, Users, X } from "lucide-react";
 import { useWorkspace } from "../lib/store";
 import { AREAS, isGestor, type Area, type Profile, type Role } from "../lib/types";
 import { Avatar, Popover, displayName, usePop } from "./ui";
@@ -46,14 +46,17 @@ function AllocCell({ person, editable }: { person: Profile; editable: boolean })
   return (
     <>
       <button className="aloc-btn" disabled={!editable} onClick={abrir} title={editable ? "Definir alocação por projeto" : undefined}>
-        {itens.length === 0 ? (
-          <span className="ph">{editable ? "Definir" : "—"}</span>
-        ) : (
-          <>
-            <span className="aloc-bar">{itens.map((p) => <i key={p.id} style={{ width: `${(aloc[p.id]! / Math.max(soma, 100)) * 100}%`, background: p.color }} />)}</span>
-            <small>{itens.slice(0, 2).map((p) => `${aloc[p.id]}% ${p.name}`).join(" · ")}{itens.length > 2 ? ` +${itens.length - 2}` : ""}</small>
-          </>
-        )}
+        <span className="aloc-in">
+          {itens.length === 0 ? (
+            <span className="ph">{editable ? "Definir" : "—"}</span>
+          ) : (
+            <>
+              <span className="aloc-bar">{itens.map((p) => <i key={p.id} style={{ width: `${(aloc[p.id]! / Math.max(soma, 100)) * 100}%`, background: p.color }} />)}</span>
+              <small>{itens.slice(0, 2).map((p) => `${aloc[p.id]}% ${p.name}`).join(" · ")}{itens.length > 2 ? ` +${itens.length - 2}` : ""}</small>
+            </>
+          )}
+        </span>
+        {editable && <Pencil size={13} className="aloc-ed" aria-hidden />}
       </button>
       {pop.anchor && (
         <Popover anchor={pop.anchor} onClose={pop.close} width={300}>

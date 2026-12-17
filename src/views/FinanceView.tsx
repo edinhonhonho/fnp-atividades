@@ -666,8 +666,8 @@ export function FinanceView({ onManageProjects, toast }: { onManageProjects: () 
       {catTabela}
       {lancSec}
       <Legend />
-      {ajuste && <AjusteDialog linhas={linhas} inicial={ajuste} corCat={corCat} onClose={() => setAjuste(null)} onAjuste={F.ajustarOrcamento} onTransfer={F.transferirOrcamento} />}
-      {hist && <HistoricoDialog changes={F.changes} linhas={linhas} profileById={profileById} filtro={hist.filtro} corCat={corCat} onClose={() => setHist(null)} />}
+      {ajuste && <AjusteDialog contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} linhas={linhas} inicial={ajuste} corCat={corCat} onClose={() => setAjuste(null)} onAjuste={F.ajustarOrcamento} onTransfer={F.transferirOrcamento} />}
+      {hist && <HistoricoDialog contexto={`${projeto.name}${ex ? ` · ${ex.name}` : ""}`} changes={F.changes} linhas={linhas} profileById={profileById} filtro={hist.filtro} corCat={corCat} onClose={() => setHist(null)} />}
     </div>
   );
 }

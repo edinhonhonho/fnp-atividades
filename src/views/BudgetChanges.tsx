@@ -10,8 +10,8 @@ import "./budgetchanges.css";
 export interface Pedido { modo: "ajuste" | "transferencia"; linha?: string; sinal?: 1 | -1; valor?: number }
 
 /** Aumento, redução ou transferência de orçamento, sempre com motivo. */
-export function AjusteDialog({ linhas, inicial, onClose, onAjuste, onTransfer, corCat }: {
-  linhas: BudgetLine[]; inicial: Pedido; onClose: () => void; corCat: (id: string) => string;
+export function AjusteDialog({ linhas, inicial, contexto, onClose, onAjuste, onTransfer, corCat }: {
+  linhas: BudgetLine[]; inicial: Pedido; contexto?: string; onClose: () => void; corCat: (id: string) => string;
   onAjuste: (l: BudgetLine, delta: number, reason: string, date: string) => Promise<void> | void;
   onTransfer: (de: BudgetLine, para: BudgetLine, valor: number, reason: string, date: string) => Promise<void> | void;
 }) {
@@ -42,103 +42,165 @@ export function AjusteDialog({ linhas, inicial, onClose, onAjuste, onTransfer, c
     onClose();
   };
 
+  const depoisA = A ? A.amount + (modo === "transferencia" ? -valor : delta) : 0;
+  const MOTIVOS = modo === "transferencia" ? ["Remanejamento entre categorias", "Cobrir despesa não prevista", "Ajuste de plano de trabalho"] : sinal === 1 ? ["Aditivo recebido", "Novo repasse do financiador", "Correção de valor"] : ["Corte do financiador", "Valor devolvido", "Correção de valor"];
+
   return (
     <>
       <div className="dlg-scrim" onClick={onClose} />
       <div className="dlg bc-dlg" role="dialog" aria-label="Alterar orçamento" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="dlg-head"><h2>Alterar orçamento</h2><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button></div>
-        <div className="dlg-body">
+        <div className="bc-head">
+          <div><h2>Alterar orçamento</h2>{contexto && <p>{contexto}</p>}</div>
+          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button>
+        </div>
+        <div className="bc-body">
           <div className="bc-modo">
-            <button className={modo === "ajuste" ? "on" : ""} onClick={() => { setModo("ajuste"); setErro(""); }}><Plus size={14} />Aumento ou redução</button>
-            <button className={modo === "transferencia" ? "on" : ""} onClick={() => { setModo("transferencia"); setErro(""); }}><ArrowLeftRight size={14} />Transferência</button>
+            <button className={modo === "ajuste" ? "on" : ""} onClick={() => { setModo("ajuste"); setErro(""); }}><span className="ic"><Plus size={14} /></span>Aumento ou redução</button>
+            <button className={modo === "transferencia" ? "on" : ""} onClick={() => { setModo("transferencia"); setErro(""); }}><span className="ic"><ArrowLeftRight size={14} /></span>Transferência</button>
           </div>
 
-          <label className="bc-lb">{modo === "transferencia" ? "Tirar de" : "Categoria"}</label>
-          <Select value={linha} options={opts} onChange={(v) => { setLinha(v); if (v === para) setPara(linhas.find((l) => l.id !== v)?.id ?? ""); setErro(""); }} />
-          {modo === "transferencia" && (
-            <>
-              <label className="bc-lb">Passar para</label>
-              <Select value={para} options={opts.filter((o) => o.value !== linha)} onChange={(v) => { setPara(v); setErro(""); }} />
-            </>
-          )}
+          <div className={`bc-cats${modo === "transferencia" ? " dois" : ""}`}>
+            <div>
+              <label className="bc-lb">{modo === "transferencia" ? "Tirar de" : "Categoria"}</label>
+              <Select value={linha} options={opts} onChange={(v) => { setLinha(v); if (v === para) setPara(linhas.find((l) => l.id !== v)?.id ?? ""); setErro(""); }} />
+            </div>
+            {modo === "transferencia" && <>
+              <span className="bc-seta"><ArrowRight size={16} /></span>
+              <div>
+                <label className="bc-lb">Passar para</label>
+                <Select value={para} options={opts.filter((o) => o.value !== linha)} onChange={(v) => { setPara(v); setErro(""); }} />
+              </div>
+            </>}
+          </div>
 
-          <label className="bc-lb">Valor</label>
+          <label className="bc-lb">{modo === "transferencia" ? "Valor a transferir" : "Valor"}</label>
           <div className="bc-val">
             {modo === "ajuste" && (
               <div className="bc-sinal">
-                <button className={sinal === 1 ? "on up" : ""} onClick={() => setSinal(1)}><Plus size={13} />Aumento</button>
-                <button className={sinal === -1 ? "on down" : ""} onClick={() => setSinal(-1)}><Minus size={13} />Redução</button>
+                <button className={sinal === 1 ? "on up" : ""} onClick={() => setSinal(1)}><Plus size={14} />Aumento</button>
+                <button className={sinal === -1 ? "on down" : ""} onClick={() => setSinal(-1)}><Minus size={14} />Redução</button>
               </div>
             )}
-            <input className="bc-in" inputMode="decimal" placeholder="R$ 0,00" value={txt} onChange={(e) => { setTxt(e.target.value); setErro(""); }} onBlur={() => valor && setTxt(brl(valor))} autoFocus />
+            <div className="bc-money">
+              <span>R$</span>
+              <input inputMode="decimal" placeholder="0,00" value={txt} onChange={(e) => { setTxt(e.target.value); setErro(""); }} onBlur={() => valor && setTxt(valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 }))} autoFocus />
+            </div>
           </div>
 
-          {A && valor > 0 && (
-            <div className="bc-prev">
-              <span><b>{A.category}</b>{brl(A.amount)} <ArrowRight size={13} /> <em className={modo === "transferencia" || delta < 0 ? "neg" : "pos"}>{brl(A.amount + (modo === "transferencia" ? -valor : delta))}</em></span>
-              {modo === "transferencia" && B && <span><b>{B.category}</b>{brl(B.amount)} <ArrowRight size={13} /> <em className="pos">{brl(B.amount + valor)}</em></span>}
+          {A && (
+            <div className={`bc-prev${valor > 0 ? "" : " off"}`}>
+              <div className="bc-pv">
+                <small>{A.category}</small>
+                <div><span>{brl(A.amount)}</span><ArrowRight size={13} /><b className={valor > 0 ? (depoisA < A.amount ? "neg" : "pos") : ""}>{valor > 0 ? brl(depoisA) : "—"}</b></div>
+              </div>
+              {modo === "transferencia" && B && (
+                <div className="bc-pv">
+                  <small>{B.category}</small>
+                  <div><span>{brl(B.amount)}</span><ArrowRight size={13} /><b className={valor > 0 ? "pos" : ""}>{valor > 0 ? brl(B.amount + valor) : "—"}</b></div>
+                </div>
+              )}
             </div>
           )}
 
           <label className="bc-lb">Motivo</label>
-          <textarea className="bc-tx" rows={3} placeholder={modo === "transferencia" ? "Ex.: remanejamento para cobrir viagens do semestre" : "Ex.: recebemos aditivo do contrato"} value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} />
+          <div className="bc-sug">{MOTIVOS.map((m) => <button key={m} onClick={() => { setMotivo(m); setErro(""); }}>{m}</button>)}</div>
+          <textarea className="bc-tx" rows={3} placeholder="Explique por que o orçamento mudou" value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} />
 
-          <div className="bc-data"><label className="bc-lb" style={{ margin: 0 }}>Data da mudança</label><FilterDay label="Data" value={data} onPick={(d) => setData(d ?? toISO(todayT()))} /></div>
-
+          <div className="bc-data"><span className="bc-lb" style={{ margin: 0 }}>Data da mudança</span><FilterDay label="Data" value={data} onPick={(d) => setData(d ?? toISO(todayT()))} /></div>
           {erro && <p className="bc-erro" role="alert">{erro}</p>}
-          <div className="bc-foot"><button className="tool" onClick={onClose}>Cancelar</button><button className="btn-pri" onClick={salvar}>Registrar mudança</button></div>
         </div>
+        <div className="bc-foot"><button className="tool" onClick={onClose}>Cancelar</button><button className="btn-pri" onClick={salvar}>Registrar mudança</button></div>
       </div>
     </>
   );
 }
 
 /** Linha do tempo das mudanças de orçamento do exercício. */
-export function HistoricoDialog({ changes, linhas, profileById, filtro, onClose, corCat }: {
-  changes: BudgetChange[]; linhas: BudgetLine[]; profileById: Map<string, Profile>; filtro?: string | null; onClose: () => void; corCat: (id: string) => string;
+export function HistoricoDialog({ changes, linhas, profileById, filtro, contexto, onClose, corCat }: {
+  changes: BudgetChange[]; linhas: BudgetLine[]; profileById: Map<string, Profile>; filtro?: string | null; contexto?: string; onClose: () => void; corCat: (id: string) => string;
 }) {
   const [cat, setCat] = useState<string | null>(filtro ?? null);
   const ids = useMemo(() => new Set(linhas.map((l) => l.id)), [linhas]);
-  const lista = useMemo(() => changes.filter((c) => c.line_id && ids.has(c.line_id) && (!cat || c.line_id === cat)).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)), [changes, ids, cat]);
+  /** uma transferência são dois registros; aqui viram um só */
+  const grupos = useMemo(() => {
+    const dele = changes.filter((c) => c.line_id && ids.has(c.line_id));
+    const vistos = new Set<string>();
+    const out: { a: BudgetChange; b?: BudgetChange }[] = [];
+    for (const c of dele) {
+      if (c.transfer_id) {
+        if (vistos.has(c.transfer_id)) continue;
+        vistos.add(c.transfer_id);
+        const par = dele.filter((x) => x.transfer_id === c.transfer_id);
+        const saida = par.find((x) => x.delta < 0) ?? par[0]!;
+        out.push({ a: saida, b: par.find((x) => x !== saida) });
+      } else out.push({ a: c });
+    }
+    return out
+      .filter((g) => !cat || g.a.line_id === cat || g.b?.line_id === cat)
+      .sort((x, y) => y.a.date.localeCompare(x.a.date) || y.a.created_at.localeCompare(x.a.created_at));
+  }, [changes, ids, cat]);
+  const resumo = useMemo(() => {
+    let mais = 0, menos = 0, trocas = 0;
+    for (const g of grupos) { if (g.a.kind === "transferencia") trocas++; else if (g.a.delta > 0) mais += g.a.delta; else menos += -g.a.delta; }
+    return { mais, menos, trocas };
+  }, [grupos]);
+  const meses = useMemo(() => {
+    const m = new Map<string, typeof grupos>();
+    for (const g of grupos) { const k = g.a.date.slice(0, 7); m.set(k, [...(m.get(k) ?? []), g]); }
+    return [...m.entries()];
+  }, [grupos]);
+  const nomeMes = (k: string) => { const t = new Date(`${k}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return t[0]!.toUpperCase() + t.slice(1); };
+
   return (
     <>
       <div className="dlg-scrim" onClick={onClose} />
       <div className="dlg dlg-wide bc-dlg" role="dialog" aria-label="Histórico do orçamento" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="dlg-head"><h2>Histórico do orçamento</h2><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button></div>
-        <div className="dlg-body">
+        <div className="bc-head">
+          <div><h2>Histórico do orçamento</h2>{contexto && <p>{contexto}</p>}</div>
+          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={16} /></button>
+        </div>
+        <div className="bc-body">
+          <div className="bc-sum">
+            <div><small>Aumentos</small><b className="pos">+{brl(resumo.mais)}</b></div>
+            <div><small>Reduções</small><b className="neg">−{brl(resumo.menos)}</b></div>
+            <div><small>Transferências</small><b>{resumo.trocas}</b></div>
+          </div>
           <div className="bc-chips">
             <button className={!cat ? "on" : ""} onClick={() => setCat(null)}>Todas</button>
             {linhas.map((l) => <button key={l.id} className={cat === l.id ? "on" : ""} onClick={() => setCat(l.id)}><i style={{ background: corCat(l.id) }} />{l.category}</button>)}
           </div>
-          {lista.length === 0 ? (
-            <p className="bc-vazio">Nenhuma mudança registrada. Quando o orçamento de uma categoria for alterado, o valor, o motivo e a data aparecem aqui.</p>
-          ) : (
-            <ul className="bc-list">
-              {lista.map((c) => {
-                const autor = c.created_by ? profileById.get(c.created_by) : undefined;
-                const tr = c.kind === "transferencia";
-                return (
-                  <li key={c.id}>
-                    <div className={`bc-ic ${c.delta < 0 ? "down" : "up"}`}>{tr ? <ArrowLeftRight size={14} /> : c.delta < 0 ? <Minus size={14} /> : <Plus size={14} />}</div>
-                    <div className="bc-main">
-                      <div className="bc-l1">
-                        <b>{c.line_name}</b>
-                        <span className={c.delta < 0 ? "neg" : "pos"}>{c.delta < 0 ? "−" : "+"}{brl(Math.abs(c.delta))}</span>
+          {grupos.length === 0 ? (
+            <div className="bc-vazio"><History size={26} /><b>Nenhuma mudança registrada</b><span>Quando o orçamento de uma categoria for alterado, o valor, o motivo e a data aparecem aqui.</span></div>
+          ) : meses.map(([k, lista]) => (
+            <section key={k} className="bc-mes">
+              <h4>{nomeMes(k)}</h4>
+              <ul className="bc-list">
+                {lista.map(({ a, b }) => {
+                  const autor = a.created_by ? profileById.get(a.created_by) : undefined;
+                  const tr = a.kind === "transferencia";
+                  return (
+                    <li key={a.id}>
+                      <div className={`bc-ic ${tr ? "tr" : a.delta < 0 ? "down" : "up"}`}>{tr ? <ArrowLeftRight size={15} /> : a.delta < 0 ? <Minus size={15} /> : <Plus size={15} />}</div>
+                      <div className="bc-card">
+                        <div className="bc-l1">
+                          <span className="bc-what">
+                            {tr ? <><b>{a.line_name}</b><ArrowRight size={13} /><b>{a.other_line_name}</b></> : <><b>{a.line_name}</b><em>{a.delta < 0 ? "Redução" : "Aumento"}</em></>}
+                          </span>
+                          <span className={`bc-amt ${tr ? "" : a.delta < 0 ? "neg" : "pos"}`}>{tr ? "" : a.delta < 0 ? "−" : "+"}{brl(Math.abs(a.delta))}</span>
+                        </div>
+                        <p className="bc-why">{a.reason || "Sem motivo informado."}</p>
+                        <div className="bc-l3">
+                          <span>{fmtFull(a.date)}</span>
+                          <span>{tr ? `${a.line_name} ${brl(a.balance_after)}${b ? ` · ${b.line_name} ${brl(b.balance_after)}` : ""}` : `Orçado passou a ${brl(a.balance_after)}`}</span>
+                          {autor && <span className="bc-by"><Avatar p={autor} size={16} />{displayName(autor)}</span>}
+                        </div>
                       </div>
-                      <div className="bc-l2">
-                        {tr ? (c.delta < 0 ? `Transferência para ${c.other_line_name}` : `Transferência de ${c.other_line_name}`) : c.delta < 0 ? "Redução" : "Aumento"} · orçado passou a {brl(c.balance_after)}
-                      </div>
-                      <p className="bc-why">{c.reason || "Sem motivo informado."}</p>
-                      <div className="bc-l3">
-                        <span>{fmtFull(c.date)}</span>
-                        {autor && <span className="bc-by"><Avatar p={autor} size={16} />{displayName(autor)}</span>}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
       </div>
     </>
